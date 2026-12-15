@@ -62,7 +62,7 @@ memtrack, vibrator, USB, DRM, CAS, neural networks, Codec2
 allocator/mapper 4.0) and Composer3/HWC3. It has no
 `lib64/hw/gralloc.universal990.so`, HIDL allocator 2.0 service or
 `libGrallocMapperCamera.so`. HyOS990's `docs/lineage-base.md` reports the
-same transition from the 28-29/11 nightly; its graphics install path still
+same transition from the 28–29/11 nightly; its graphics install path still
 assumes the older gralloc1 vendor.
 
 ## 3. What comes from `At30c/HyOS990`
@@ -93,7 +93,7 @@ means the patches apply **without modification** to the `x1s` kernel source;
 | `0010-configs-hyos990.config-fragment.patch` | `arch/arm64/configs/hyos990.config` | Applies unchanged |
 | `0011-failures-and-boot-timer-to-recovery.patch` | `drivers/samsung/debug/sec_debug_last_kmsg.c`, `drivers/samsung/sec_reboot.c`, `drivers/soc/samsung/exynos-reboot.c` | Applies unchanged |
 | `0012-hyperos_perf-HyperOS-perf-hints-on-Exynos.patch` | `arch/arm64/configs/hyos990.config`, `drivers/misc/hyperos_perf.c`, `drivers/misc/Kconfig`, `drivers/misc/Makefile` | Applies unchanged |
-| `0013-millet-Xiaomi-frozen-framework-on-Exynos.patch` | `drivers/android/binder.c`, `drivers/android/binder_alloc.c`, `kernel/signal.c`, `drivers/xiaomi/{Kconfig,Makefile}`, `arch/arm64/configs/hyos990.config`, `include/uapi/linux/millet.h`, `include/linux/millet_hooks.h`, `include/linux/millet.h`, `drivers/xiaomi/millet/*` | Applies unchanged |
+| `0013-millet-Xiaomi-frozen-framework-on-Exynos.patch` | `drivers/android/binder.c`, `drivers/android/binder_alloc.c`, `kernel/signal.c`, `drivers/xiaomi/{Kconfig,Makefile}`, `drivers/xiaomi/millet/*`, `arch/arm64/configs/hyos990.config`, `include/uapi/linux/millet.h`, `include/linux/millet_hooks.h`, `include/linux/millet.h` | Applies unchanged |
 | `0014-hyperos_perf-thermal-scenes-from-thermal_message.patch` | `drivers/thermal/thermal_core.c`, `drivers/misc/hyperos_perf.c` | Applies unchanged |
 | `0015-kexec-progress-and-contended-spinlock-in-dram.patch` | `arch/arm64/kernel/machine_kexec.c`, `init/main.c`, `kernel/locking/qspinlock.c` | Applies unchanged |
 | `0016-kexec-external-abort-trap.patch` | `arch/arm64/mm/fault.c` | Applies unchanged |
@@ -221,16 +221,17 @@ afterwards.
 | Output | Size (bytes) | SHA-256 |
 |---|---:|---|
 | `Image` (Linux `4.19.325-cip126-st10`, clang 14.0.6) | 43 507 728 | `8580e5e3e56efbad95c79c3aa645e0cf3ff6f78df3dcf867c41f6472c718dd5d` |
-| `boot-hyos990-x1s.img` (repacked from the LineageOS 20261211 `x1s` boot) | 45 688 832 | `a0dc569af2a6fbc15a806b4652c76c07f4e96af19c3d114ffcc5c8c9bb3f3213` |
+| `boot-hyos990-x1s.img` (repacked from the LineageOS 20261211 `x1s` boot; fstab rebuilt in `docs/SETTINGS.md`) | 46 051 328 | `2f549088d391af0d954aef63cd1fc82a99fd6694bcbbbfadb0dd950dda298daa` |
 
 `System.map` contains `__arm64_sys_epoll_pwait2`
 (`ffffff8008352670 T __arm64_sys_epoll_pwait2`). Boot verification of
 `work/out/boot-hyos990-x1s.img`: magic `ANDROID!`, header version 2,
 `header_size=1660`, `page_size=2048`, `kernel_size=43 507 728` (byte-identical
-to `work/out/Image`), `ramdisk_size=1 834 424` and `dtb_size=342 016`
-(ramdisk and DTB section preserved byte-for-byte from the LineageOS boot),
+to `work/out/Image`), `ramdisk_size=2 195 608` and `dtb_size=342 016`
+(kernel and DTB section preserved byte-for-byte; the ramdisk was rebuilt to
+add `odm` and `mi_ext` to the first-stage fstab, see `docs/SETTINGS.md`),
 header ID recomputed as SHA-1 of kernel + ramdisk + second + recovery_dtbo +
-dtb. Total size is **45 688 832 < 61 865 984 bytes** (margin 16 177 152).
+dtb. Total size is **46 051 328 < 61 865 984 bytes** (margin 15 814 656).
 The output has no AVB footer/signature (the original LineageOS boot had
 `AVBf` at offset 61 865 920; replacing the kernel invalidates it) and was
 not flashed or tested on a phone. `dtbo.img` was not rebuilt; the LineageOS
