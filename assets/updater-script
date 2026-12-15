@@ -1,0 +1,5 @@
+# updater-script - stub for the shell zip.
+#
+# This zip installs itself with META-INF/com/google/android/update-binary, which
+# is a /sbin/sh script. TWRP runs that file directly; it does not read this one.
+# The file is here because the recovery expects it in every package.
