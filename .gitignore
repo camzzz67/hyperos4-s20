@@ -1,0 +1,11 @@
+work/
+out/
+sources/
+tools/bin/
+.dl/
+.ref-originos7/
+*.img
+*.tar
+*.tar.md5
+*.zip
+*.bin
