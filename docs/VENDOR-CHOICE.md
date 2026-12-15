@@ -51,7 +51,7 @@ The vendor is Android 17: `ro.vendor.build.version.release=17`,
 | Audio | HIDL `android.hardware.audio@7.1::IDevicesFactory/default` and `android.hardware.audio.effect@7.0::IEffectsFactory/default` (`etc/vintf/manifest.xml`); `bin/hw/android.hardware.audio.service` (22 872 B); `etc/init/android.hardware.audio.service.rc` |
 | Telephony | Samsung RIL: `bin/hw/rild` (134 360 B), `bin/hw/sehradiomanager` (48 504 B); `etc/init/vendor.samsung.rilchip.slsi.rc`, `sehradiomanager.rc`; `etc/vintf/manifest/vendor.samsung.hardware.radio_manifest_2_34.xml` (HIDL radio/radio.config/radio.deprecated overrides; AIDL radio v2 `modem/network/voice/config/sim/data/messaging`, v1 `sap`, instances `slot1`/`slot2` and `IRadioConfig/default`) and `vendor.samsung.hardware.sehradio_manifest_2_34.xml` |
 | Fingerprint | AIDL `android.hardware.biometrics.fingerprint.IFingerprint/default` version 4; `etc/vintf/manifest/android.hardware.biometrics.fingerprint-service.samsung.xml`; `bin/hw/android.hardware.biometrics.fingerprint-service.samsung` (61 952 B); its `.rc` |
-| Graphics | HIDL allocator `@4.0::IAllocator/default`, HIDL mapper `@4.0::IMapper/default` (32+64 passthrough), HIDL composer `@2.4::IComposer/default` (`etc/vintf/manifest.xml`), AIDL Composer3 `android.hardware.graphics.composer3.IComposer/default` v3 (`etc/vintf/manifest/hwc3-default.xml`); `bin/hw/android.hardware.graphics.allocator@4.0-service` (14 536 B), `bin/hw/android.hardware.composer.hwc3-service.slsi` (168 472 B); `lib64/hw/android.hardware.graphics.allocator@4.0-impl.so`, `lib64/hw/android.hardware.graphics.mapper@4.0-impl.so`, `lib64/hw/vulkan.mali.so`; allocator V2 NDK library in `lib/` and `lib64/` |
+| Graphics | HIDL allocator `@4.0::IAllocator/default`, HIDL mapper `@4.0::IMapper/default` (32+64 passthrough), HIDL composer `@2.4::IComposer/default` (`etc/vintf/manifest.xml`), AIDL Composer3 `android.hardware.graphics.composer3.IComposer/default` v3 (`etc/vintf/manifest/hwc3-default.xml`); `bin/hw/android.hardware.graphics.allocator@4.0-service` (14 536 B), `bin/hw/android.composer.hwc3-service.slsi` (168 472 B); `lib64/hw/android.hardware.graphics.allocator@4.0-impl.so`, `lib64/hw/android.hardware.graphics.mapper@4.0-impl.so`, `lib64/hw/vulkan.mali.so`; allocator V2 NDK library in `lib/` and `lib64/` |
 
 Other HALs present include keymaster/strongbox, gatekeeper, GNSS 2.1,
 Bluetooth audio, Wi-Fi, NFC, secure element, sensors, power, thermal,
@@ -220,8 +220,8 @@ afterwards.
 
 | Output | Size (bytes) | SHA-256 |
 |---|---:|---|
-| `Image` (Linux `4.19.325-cip126-st10`, clang 14.0.6) | 43 507 728 | `8580e5e3e56efbad95c79c3aa645e0cf3ff6f78df3dcf867c41f6472c718dd5d` |
-| `boot-hyos990-x1s.img` (repacked from the LineageOS 20261211 `x1s` boot; fstab rebuilt in `docs/SETTINGS.md`) | 46 051 328 | `2f549088d391af0d954aef63cd1fc82a99fd6694bcbbbfadb0dd950dda298daa` |
+| `Image` (Linux `4.19.325-cip126-st10`, clang 14.0.6) | 43 507 728 | `126f1526cdd48e8f6ccf54cfabc9f1cf12ec78ac3f62ea55dfd1f727f4355d08` |
+| `boot-hyos990-x1s.img` (repacked from the LineageOS 20261211 `x1s` boot; fstab rebuilt in `docs/SETTINGS.md`) | 46 051 328 | `f8e23cd9e0f8e5cfe6705965f888321f604a25539197a8b40c6fc4163396ba56` |
 
 `System.map` contains `__arm64_sys_epoll_pwait2`
 (`ffffff8008352670 T __arm64_sys_epoll_pwait2`). Boot verification of

@@ -5,26 +5,25 @@ This guide describes the TWRP shell zip for the Galaxy S20 `x1s`
 **`for x1s by tt:@flobrg59`**. Full release record:
 [`docs/RELEASE-HYPEROS4.md`](RELEASE-HYPEROS4.md).
 
-> **Publication status.** The final zip is rebuilt after the
-> `fixes/refusals` branch (BPF refusal fix) is merged into `main`. The size,
-> hashes and audit count in section 1 are the 15 December 2026 candidate
-> values and **must be updated after the final rebuild**. The download link
-> is written to `reports/release-url-hyperos4.txt` only after the final zip
-> passes [`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md).
+> **Publication status.** The final zip of 15 December 2026 includes the
+> `fixes/refusals` branch (BPF refusal fix) and is merged into `main`. The
+> size, hashes and audit count in section 1 are the final values. The download
+> link is written to `reports/release-url-hyperos4.txt` only after the final
+> zip passes [`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md).
 > Confirmation of the install and first boot on a physical phone is expected
 > before publication; the phone steps below are the confirmation plan.
 
 ## 1. Package
 
-| Item | Value — update after final rebuild |
+| Item | Value |
 |---|---:|
 | File | `work/HyperOS4-S20.zip` |
-| Size | 9 437 106 597 bytes |
-| SHA-256 | `1f46330e07387d35a8e26d3934dd4586b39e7fd4b410bedd9bd7cc7c25e547d1` |
-| MD5 | `6312b09a57187a939945e5efd564cdf7` |
-| Audit | PASS, 29 checks (candidate) |
+| Size | 9 437 106 850 bytes |
+| SHA-256 | `f243579f02cd2c12c6553fd591c7c8f1ba76ad408a2956343d7b511763a046b6` |
+| MD5 | `e833e6a03043ef5b538d30d569a87ab0` |
+| Audit | PASS, 29 checks |
 
-Use the final values published on the release page, or compute them yourself:
+Use the values above, or compute them yourself:
 
 ```sh
 sha256sum HyperOS4-S20.zip
