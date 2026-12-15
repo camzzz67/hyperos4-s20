@@ -19,6 +19,11 @@ boot verification. No image was flashed and no phone was used.
 | LineageOS kernel source archive | `https://codeload.github.com/LineageOS/android_kernel_samsung_universal9830/tar.gz/1a781d0331ae4bf4dea6d99be05af1df8c333310` | 209 837 528 | `90b74273d5244243d357793644ca2de72eddfd6de9362dc08a2d2645d88117fa` | Extracted to `work/src/kernel-x1s/`; archive deleted |
 | Android Clang `r450784d` archive | `https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-13.0.0_r13/clang-r450784d.tar.gz` | 561 417 694 | `bbcb27b25284ed440904f0325453ed809ea41662df7b93ebcdcd2868c70fac2d` | Extracted (tree digest `70f40583227b77c7b3a28fabd3bbf95eb9aea60ac0361934fdf00576f0b61d4c` matches HyOS990 pin); archive and toolchain deleted after build |
 
+Disk cleanup (15 December 2026): `work/los/boot.img`, `work/los/vendor.img`
+and `work/los/vendor_tree/` were deleted to free space. The URLs and SHA-256
+values above are enough to download or rebuild them; `work/los/dtbo.img` and
+`work/los/build-manifest.xml` remain.
+
 LineageOS API sizes/SHA-256 matched the four files above. HyOS990 pins:
 repository `ff2d7bb687b948f8404b62bcdb786b9bf3176b21`, kernel branch
 `lineage` `f3dcfeec57aa66ad35cd3c661cd87fa2c8f1cef2` (base

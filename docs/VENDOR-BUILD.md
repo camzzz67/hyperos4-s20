@@ -274,7 +274,17 @@ All commands run from the chat workspace with `work/` present.
 1. Check free space and keep the tools path:
    `df -BG .` (at least 20 GB free) and
    `export LD_LIBRARY_PATH=$PWD/work/sysroot/usr/lib/x86_64-linux-gnu:$PWD/work/sysroot/lib/x86_64-linux-gnu`.
-2. Extract the original vendor again if needed:
+2. Recreate the LineageOS vendor input if needed. The raw
+   `work/los/vendor.img` was deleted in the 15 December 2026 disk cleanup.
+   Download
+   `https://mirrorbits.lineageos.org/full/x1s/20261211/lineage-24.0-20261211-nightly-x1s-signed.zip`
+   (1 222 111 228 bytes, SHA-256
+   `e2ad35f2f789182b351649c0c3b017ef1c65eb2a5d485fd66f16749b02465480`),
+   extract `vendor.new.dat.br` and `vendor.transfer.list`, convert them with
+   `sdat2img.py` and brotli to `work/los/vendor.img` (253 452 288 bytes,
+   SHA-256
+   `6c2103a13647cba3166ba19744908745ea0db5bb876f116261b48d653195246a`),
+   then extract the tree:
    `rm -rf work/los/vendor_tree && work/sysroot/usr/bin/fsck.erofs --extract=work/los/vendor_tree work/los/vendor.img`.
 3. Extract the HyperOS SELinux files to temporary directories, never
    modifying the stock images: extract `work/stock/system.img` under
