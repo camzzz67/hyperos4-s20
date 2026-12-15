@@ -6,10 +6,10 @@
 #   super route (preferred). The zip carries one super.img, built by
 #   tools/super/make-super.sh with a table whose sizes come from the images.
 #   The script checks the real size of the super partition, writes the whole
-#   image to /dev/block/by-name/super, and reads it back. One write; the five
+#   image to /dev/block/by-name/super, and reads it back. One write; the six
 #   logical partitions and their table are in that file.
 #
-#   per-image route (fallback). The zip carries the five images and no
+#   per-image route (fallback). The zip carries the six images and no
 #   super.img. The script writes each one into /dev/block/mapper/<name> of the
 #   table the phone already has, and refuses when an image is bigger than its
 #   partition.
@@ -70,9 +70,8 @@ dev_size() {
 }
 
 # ---------------------------------------------------------------- 1. backup
-BK=/external_sd/HyperOS4-backup
-mkdir -p "$BK" 2>/dev/null || BK=/tmp/HyperOS4-backup
-mkdir -p "$BK" 2>/dev/null || die 39 "cannot create a backup folder (code 39)"
+BK=/sdcard/HyperOS4-backup
+mkdir -p "$BK" 2>/dev/null || die 39 "cannot create $BK (code 39)"
 
 for p in boot dtbo; do
   [ -e "/dev/block/by-name/$p" ] || die 39 "no /dev/block/by-name/$p, nothing written (code 39)"
@@ -110,7 +109,7 @@ if [ -n "${SSZ:-}" ] && [ "$SSZ" -gt 0 ]; then
   [ "$GOT" = "$WANT" ] \
     || die 46 "super: read back $GOT, want $WANT over the first $SSZ bytes (code 46)"
   say "read back ok: super, $SSZ bytes"
-  say "done: super written in one pass, the five partitions are in its table"
+  say "done: super written in one pass, the six partitions are in its table"
   exit 0
 fi
 
@@ -138,7 +137,7 @@ resolve() {
   return 0
 }
 
-PARTITIONS="system vendor odm product system_ext"
+PARTITIONS="system system_ext product mi_ext vendor odm"
 
 DEVS=""
 for p in $PARTITIONS; do
@@ -168,8 +167,8 @@ for p in $PARTITIONS; do
   say "check $p: image $isz / partition $dsz bytes, sha256 $want"
 done
 
-say "no super.img in this zip: the five partitions are written in place"
-say "all five partitions checked, starting the writes"
+say "no super.img in this zip: the six partitions are written in place"
+say "all six partitions checked, starting the writes"
 
 # ------------------------------------------------------------- 4. write
 for p in $PARTITIONS; do
@@ -208,5 +207,5 @@ for p in vendor odm; do
     || die 38 "$p: cannot zero the tail (code 38)"
 done
 
-say "done: 5 logical partitions written and read back"
+say "done: 6 logical partitions written and read back"
 exit 0

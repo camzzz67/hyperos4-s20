@@ -1,5 +1,5 @@
 #!/sbin/sh
-# update-binary - the installer of this shell zip (Galaxy S20, x1s).
+# update-binary - the installer of this shell zip (HyperOS 4, Galaxy S20, x1s).
 #
 # This zip carries its own installer. It needs no file from another ROM: the
 # script below, install-logical.sh and check-super.sh are enough.
@@ -8,27 +8,39 @@
 # with a shell update-binary does not go through an edify interpreter.
 #
 # What it does, in this order:
-#   1. checks the model (SM-G981B, device x1s)
+#   1. checks the model (SM-G980F / SM-G981B, device x1s)
 #   2. finds the zip and reads its central directory
 #   3. backs up boot and dtbo to /sdcard/HyperOS4-backup/
 #   4. runs check-super.sh: is super.img smaller than the super partition?
-#   5. runs install-logical.sh: five checks, one write of super, one read-back
+#   5. runs install-logical.sh: six checks, one write of super, one read-back
 #   6. writes boot.img and dtbo.img, then reads both back
 #
 # Every log line goes to /tmp/hyperos4-update-binary.log and to the screen.
+# It never decompresses a zip entry into /tmp: check-super.sh and
+# install-logical.sh are read into shell variables and run with sh -c.
 #
 # Exit codes:
 #   0  every check passed, super, boot and dtbo are written and read back
-#   3  wrong model, no readable zip, missing tool, or a zip entry that is absent
-#  35  a logical partition is smaller than its image (install-logical.sh)
+#   3  wrong model, no readable zip, missing tool, a zip entry that is absent,
+#      or check-super.sh refused the super partition size
+#  30  a logical partition is missing from the super table (install-logical.sh)
+#  31  a dm device exists but its dm/name is not the expected one
+#  32  the resolved path is not a block device
+#  33  the size of the partition cannot be read
+#  34  the image is missing from the zip, or empty
+#  35  a logical partition is smaller than its image
 #  36  dd failed while writing boot or dtbo
 #  37  boot or dtbo read back with another sha256 than images.sha256
+#  38  zeroing a logical partition tail failed (per-image route)
 #  39  the boot or dtbo backup failed
-#  41  images.sha256 has no line for super/boot/dtbo
+#  40  the zip path is not set or not readable
+#  41  images.sha256 has no line for super, boot, dtbo or a logical image
 #  42  no super partition on this phone, or it is not a block device
 #  43  the size of the super partition cannot be read
+#  44  super.img is bigger than the super partition
 #  45  the write of super.img failed
 #  46  the read-back of super differs from images.sha256
+# Codes 30 to 46 come from install-logical.sh and are passed through as-is.
 
 set -u
 LOG=/tmp/hyperos4-update-binary.log
@@ -43,10 +55,12 @@ say "log: $LOG"
 # ------------------------------------------------------------- 1. the model
 MODEL=$(getprop ro.boot.em.model 2>/dev/null)
 DEVP=$(getprop ro.product.device 2>/dev/null)
-[ "$MODEL" = "SM-G981B" ] \
-  || abort "E3004: this package is only for SM-G981B (x1s), this phone says model='${MODEL:-?}' device='${DEVP:-?}'."
-[ "$DEVP" = "x1s" ] \
-  || abort "E3004: this package is only for x1s, this phone says device='${DEVP:-?}'."
+case "$MODEL" in
+  SM-G980F|SM-G981B) ;;
+  *)
+    [ "${DEVP:-}" = x1s ] || abort "E3004: this package is only for SM-G980F / SM-G981B / x1s, this phone says model='${MODEL:-?}' device='${DEVP:-?}'."
+    ;;
+esac
 say "model $MODEL, device $DEVP"
 
 # --------------------------------------------------------------- 2. the zip
@@ -67,24 +81,25 @@ done
 
 # ------------------------------------------------------------ 3. the backup
 BK=/sdcard/HyperOS4-backup
-mkdir -p "$BK" 2>/dev/null || abort "E5000: cannot create $BK."
+mkdir -p "$BK" 2>/dev/null || die 39 "E5000: cannot create $BK (code 39)."
 say "backup of boot and dtbo to $BK"
-dd if=/dev/block/by-name/boot of=/sdcard/HyperOS4-backup/boot.img bs=1048576 2>>"$LOG" || abort "E5001: boot backup failed. Nothing was written."
-dd if=/dev/block/by-name/dtbo of=/sdcard/HyperOS4-backup/dtbo.img bs=1048576 2>>"$LOG" || abort "E5002: dtbo backup failed. Nothing was written."
+dd if=/dev/block/by-name/boot of="$BK/boot.img" bs=1048576 2>>"$LOG" || die 39 "E5001: boot backup failed. Nothing was written (code 39)."
+dd if=/dev/block/by-name/dtbo of="$BK/dtbo.img" bs=1048576 2>>"$LOG" || die 39 "E5002: dtbo backup failed. Nothing was written (code 39)."
 say "backup done"
 
 # --------------------------------------------- 4. the size of super, first
-unzip -p "$Z" check-super.sh > /tmp/hyperos4-check-super.sh 2>>"$LOG" || abort "E1002: check-super.sh is not in the zip. Nothing was written."
-chmod 0755 /tmp/hyperos4-check-super.sh
 say "running check-super.sh"
-sh /tmp/hyperos4-check-super.sh >>"$LOG" 2>&1 || abort "E1002: the super partition is too small for this image, or its size cannot be read. Nothing was written."
+CHK=$(unzip -p "$Z" check-super.sh 2>>"$LOG") \
+  || abort "E1002: check-super.sh is not in the zip. Nothing was written."
+sh -c "$CHK" >>"$LOG" 2>&1 \
+  || abort "E1002: the super partition is too small for this image, or its size cannot be read. Nothing was written."
 tail -2 "$LOG" | sed 's/^/  /'
 
-# ------------------------------------------ 5. five checks, one write of super
-unzip -p "$Z" install-logical.sh > /tmp/hyperos4-install-logical.sh 2>>"$LOG" || abort "E1100: install-logical.sh is not in the zip. Nothing was written."
-chmod 0755 /tmp/hyperos4-install-logical.sh
+# ------------------------------------------ 5. six checks, one write of super
 say "running install-logical.sh (its own log: /tmp/hyperos4-install-logical.log)"
-sh /tmp/hyperos4-install-logical.sh >>"$LOG" 2>&1
+IL=$(unzip -p "$Z" install-logical.sh 2>>"$LOG") \
+  || abort "E1100: install-logical.sh is not in the zip. Nothing was written."
+sh -c "$IL" >>"$LOG" 2>&1
 rc=$?
 [ "$rc" = 0 ] || die "$rc" "E1100: install refused or incomplete (code $rc). Read /tmp/hyperos4-install-logical.log. boot and dtbo are backed up; nothing was written after the refusal."
 say "super written and read back"
