@@ -7,16 +7,14 @@ Author: Matt (camzzz), TikTok `@flobrg59`. Date: 15 December 2026.
 Target: Samsung Galaxy S20 `x1s` — SM-G980F / SM-G981B (Exynos 990), TWRP
 shell zip.
 
-> **Publication status.** This is the publication candidate prepared before
-> the final rebuild. The final zip is rebuilt after the `fixes/refusals`
-> branch (BPF refusal fix) is merged into `main`. Every size and fingerprint
-> in this page is the 15 December 2026 candidate and **must be updated after
-> that merge and rebuild** using
-> [`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md). The
-> download link is written by `tools/publish/upload-gofile.sh` to
+> **Publication status.** The final zip of 15 December 2026 includes the
+> `fixes/refusals` branch (BPF refusal fix) and is merged into `main`. Every
+> size and fingerprint in this page is the final value; the independent
+> verification is recorded in [`docs/FIXES.md`](FIXES.md). The download link
+> is written by `tools/publish/upload-gofile.sh` to
 > `reports/release-url-hyperos4.txt` and added here only after the final zip
-> passes that checklist. No release is created and no link is announced
-> before then.
+> passes [`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md).
+> No release is created and no link is announced before then.
 
 ## 1. What this ROM is
 
@@ -47,7 +45,8 @@ Settings and branding in this build:
   patched for root in this zip. Magisk can patch it separately; KernelSU
   needs a kernel or LKM rebuild.
 
-Technical records for each change are in [`docs/SETTINGS.md`](SETTINGS.md),
+Technical records for each change are in [`docs/FIXES.md`](FIXES.md),
+[`docs/SETTINGS.md`](SETTINGS.md),
 [`docs/IMAGES-REBUILD.md`](IMAGES-REBUILD.md),
 [`docs/VENDOR-BUILD.md`](VENDOR-BUILD.md),
 [`docs/VENDOR-CHOICE.md`](VENDOR-CHOICE.md),
@@ -108,10 +107,10 @@ be confirmed on the `x1s`.
 | Area | Result | Evidence |
 |---|---|---|
 | EROFS images for the 4.19 kernel | `system`, `system_ext`, `product`, `mi_ext` rebuilt in legacy EROFS layout (compression layout 1 `lz4hc`, `-E legacy-compress`, `feature_incompat = 0x0`). Original rebuild checks: `fsck.erofs -d2` return code 0, extraction return code 0, 0 metadata/content/xattr differences against the OTA images; final settings changes are recorded in `docs/SETTINGS.md`. | `docs/IMAGES-REBUILD.md`, `docs/SETTINGS.md` |
-| Vendor image | `vendor.img` rebuilt in legacy EROFS layout from the LineageOS 24.0 `x1s` vendor: 1 357 inodes, 64 SELinux labels, uid/gid/mode/xattrs preserved, `fsck.erofs` return code 0. Six SELinux files changed; binary `precompiled_sepolicy` is version 30, compiled from the stock HyperOS 202604 CIL files and the vendor policy and rechecked to an identical SHA-256; the three platform hash files match the stock HyperOS 202604 hashes. | `docs/VENDOR-BUILD.md` |
-| Kernel and boot image | Linux `4.19.325-cip126-st10` built with Android Clang 14.0.6 from the LineageOS source with the 25 HyOS990 patches; `__arm64_sys_epoll_pwait2` present; `Image` SHA-256 `8580e5e3e56efbad95c79c3aa645e0cf3ff6f78df3dcf867c41f6472c718dd5d`. Boot image repacked with LZ4-legacy ramdisk; kernel and DTB preserved; first-stage fstab has `odm` at `/odm` and `mi_ext` at `/mnt/vendor/mi_ext`; header ID recomputed; size 46 051 328 bytes, below the 61 865 984-byte boot partition. | `docs/VENDOR-CHOICE.md`, `docs/SETTINGS.md`, `work/boot/proof-hyos990.txt` |
+| Vendor image | `vendor.img` rebuilt in legacy EROFS layout from the LineageOS 24.0 `x1s` vendor and then extended by the fixes in `docs/FIXES.md`: 1 368 inodes, `fsck.erofs` return code 0. The three HAL binaries, their rc/VINTF files and `/vendor/etc/hyos-fingerprint/` are present; `vendor_sepolicy.cil`, property/service/file contexts and `precompiled_sepolicy` (1 227 789 bytes, SHA-256 `11d5fe53ce1f35f5c0a00487d1d9015faecee9aa676c36d1e2e184e93d5b2963`, version 30) carry the `hyos_displayfeature`, `hyos_perf` and fingerprint extension declarations. | `docs/VENDOR-BUILD.md`, `docs/FIXES.md` |
+| Kernel and boot image | Linux `4.19.325-cip126-st10` built with Android Clang 14.0.6 from the LineageOS source with the 25 HyOS990 patches; `__arm64_sys_epoll_pwait2` present; `Image` 43 507 728 bytes, SHA-256 `126f1526cdd48e8f6ccf54cfabc9f1cf12ec78ac3f62ea55dfd1f727f4355d08`; boot image 46 051 328 bytes, SHA-256 `f8e23cd9e0f8e5cfe6705965f888321f604a25539197a8b40c6fc4163396ba56`, header ID `6cc5d706665724633c51d212f3f83dd916d471bc000000000000000000000000`, below the 61 865 984-byte boot partition. LZ4-legacy ramdisk; DTB preserved; first-stage fstab has `odm` at `/odm` and `mi_ext` at `/mnt/vendor/mi_ext`. | `docs/VENDOR-CHOICE.md`, `docs/SETTINGS.md`, `docs/FIXES.md` |
 | Settings and branding chain | About phone reads `ro.mi.os.version.incremental`; the key is `ro.mi.os.version.incremental=for x1s by tt:@flobrg59` in `mi_ext` `/etc/build.prop`; init loads `/mnt/vendor/mi_ext/etc/build.prop`; suffix keys are absent so the row shows the value without a suffix. Static RROs `HyperOS4FrameworkOverlay.apk` and `HyperOS4SettingsProviderOverlay.apk` are in `/product/overlay/`, priority 10000, signed, target `android` and `com.android.providers.settings`; the framework resource `0x010e0084` is the key read by `DisplayModeDirector`; the first-boot service and script are present in `product.img`; SELinux allow rules for the shell service were reviewed. | `docs/SETTINGS.md` |
-| Super image and zip | One raw `super.img` (9 382 658 048 bytes) with six readonly logical partitions in group `main`; table sizes verified with `lpdump`/`lp-read.py`; 54 525 952-byte margin below the 9 437 184 000-byte `super` partition; zip audit PASS with 29 checks. | `docs/SUPER-ASSEMBLY.md`, audit log `work/tmp/audit-new.log` |
+| Super image and zip | One raw `super.img` (9 382 658 048 bytes, SHA-256 `2c7e72af5a5272cebc3c85b3b38c15caf86fbb947d694a79c6c5b44e057eca1e`) with six readonly logical partitions in group `main` (6 793 723 904 bytes used, 2 641 362 944 bytes free); table verified with `lpdump`/`lp-read.py`; 54 525 952-byte margin below the 9 437 184 000-byte `super` partition; final zip audit PASS with 29 checks. | `docs/SUPER-ASSEMBLY.md`, `docs/FIXES.md` |
 | Installer safety checks | Model check (SM-G980F / SM-G981B / `x1s`), `boot` and `dtbo` backup before writing, `super` partition size check, one-pass write of `super.img`, SHA-256 readback, `boot`/`dtbo` SHA-256 readback, and no write to `vbmeta`, `metadata`, `userdata`, bootloader, recovery, modem or EFS. | `assets/update-binary`, `assets/install-logical.sh`, `assets/check-super.sh` |
 | Google apps | `Phonesky.apk`, `GmsCore` and GoogleServicesFramework are in the images with their permission files; `product/etc/build.prop` carries `ro.com.google.gmsversion=17_202608`. No package was removed. | `docs/SETTINGS.md` |
 
@@ -161,9 +160,9 @@ uncompressed; the text and shell files are deflated.
 | `boot.img` | 46 051 328 | Copy of `work/out/boot-hyos990-x1s.img` (fstab with `odm` and `mi_ext`) |
 | `dtbo.img` | 8 388 608 | Copy of the LineageOS 24.0 `x1s` `dtbo.img` (2026-12-11) |
 | `images.sha256` | 257 | SHA-256, size and name of `super.img`, `boot.img`, `dtbo.img` |
-| `check-super.sh` | 1 363 | Pre-write size check of the phone's `super` partition (`EXPECTED=9382658048`) |
+| `check-super.sh` | 1 367 | Pre-write size check of the phone's `super` partition (`EXPECTED=9382658048`) |
 | `install-logical.sh` | 8 300 | Writes `super.img` in one pass, reads it back; per-image fallback also supported |
-| `FLASH-INFO.txt` | 1 933 | Human-readable summary of the flash (regenerate for the final build) |
+| `FLASH-INFO.txt` | 2 603 | Final human-readable summary of the flash (final sizes/hashes; phone confirmation expected on a physical x1s) |
 | `META-INF/com/google/android/update-binary` | 6 799 | Shell installer, exact copy of `assets/update-binary` |
 | `META-INF/com/google/android/updater-script` | 276 | Stub with no `package_extract_file` for `super.img` |
 
@@ -180,57 +179,52 @@ One group `main`, alignment 1 MiB, six readonly logical partitions:
 
 | Partition | Table size (bytes) | Start sector |
 |---|---:|---:|
-| `system` | 740 294 656 | 2 048 |
-| `system_ext` | 720 371 712 | 1 447 936 |
-| `product` | 3 873 439 744 | 2 854 912 |
-| `mi_ext` | 1 202 716 672 | 10 420 224 |
-| `vendor` | 249 561 088 | 12 769 280 |
-| `odm` | 1 048 576 | 13 256 704 |
+| `system` | 745 537 536 | 2 048 |
+| `system_ext` | 720 371 712 | 1 458 176 |
+| `product` | 3 873 439 744 | 2 865 152 |
+| `mi_ext` | 1 202 716 672 | 10 430 464 |
+| `vendor` | 250 609 664 | 12 779 520 |
+| `odm` | 1 048 576 | 13 268 992 |
 
-The partitions use 6 787 432 448 bytes (6 473 MiB) of the 9 432 989 696-byte
-group, leaving 2 645 557 248 bytes (2 523 MiB) free. `super.img` keeps a
+The partitions use 6 793 723 904 bytes (6 479 MiB) of the 9 435 086 848-byte
+group, leaving 2 641 362 944 bytes (2 519 MiB) free. `super.img` keeps a
 54 525 952-byte (52 MiB) margin below the 9 437 184 000-byte device
-partition. These numbers are candidate-build values and must be checked
-again against the final zip.
+partition. These values are taken from the final `super.img` in the final zip.
 
-## 5. Sizes and fingerprints — update before publication
+## 5. Sizes and fingerprints — final build
 
-> **Candidate build — update every value in this section after the
-> `fixes/refusals` merge and final rebuild.** The current candidate zip does
-> not contain the BPF refusal fix. Replace these values here, in
-> [`docs/INSTALL.md`](INSTALL.md), in [`docs/SETTINGS.md`](SETTINGS.md), in
-> `FLASH-INFO.txt`, in `images.sha256`, and in the final upload record. Do
-> not publish with these candidate values.
+> **Final build (15 December 2026).** These values match the final zip and
+> the final images in [`docs/FIXES.md`](FIXES.md) section 8. No release has
+> been published; phone confirmation and publication remain separate steps.
 
-Candidate zip (15 December 2026, before the BPF fix):
+Final zip (15 December 2026, after `fixes/refusals`):
 
-| Item | Value — to update after final rebuild |
+| Item | Value |
 |---|---:|
 | Path | `work/HyperOS4-S20.zip` |
-| Size | 9 437 106 597 bytes |
-| SHA-256 | `1f46330e07387d35a8e26d3934dd4586b39e7fd4b410bedd9bd7cc7c25e547d1` |
-| MD5 | `6312b09a57187a939945e5efd564cdf7` |
+| Size | 9 437 106 850 bytes |
+| SHA-256 | `f243579f02cd2c12c6553fd591c7c8f1ba76ad408a2956343d7b511763a046b6` |
+| MD5 | `e833e6a03043ef5b538d30d569a87ab0` |
 | Audit | PASS, 29 checks, 0 blocking problems |
 | Audit command | `bash tools/audit-zip.sh work/HyperOS4-S20.zip` |
-| `FLASH-INFO.txt` wording | Candidate file contains old phone-status wording; regenerate for the final zip |
+| `FLASH-INFO.txt` wording | Final file (2,603 bytes) with final sizes/hashes and wording that phone confirmation is expected on a physical x1s |
 
-Candidate images:
+Final images:
 
-| Entry | Source | Size (bytes) — to update | SHA-256 — to update |
+| Entry | Source | Size (bytes) | SHA-256 |
 |---|---|---:|---|
-| `super.img` | `work/out/super.img` | 9 382 658 048 | `e882c1cc7c629ed1d40595c9ed46f333e88d6557f73a90070d45b84cf85ad4a2` |
-| `boot.img` | `work/out/boot-hyos990-x1s.img` | 46 051 328 | `2f549088d391af0d954aef63cd1fc82a99fd6694bcbbbfadb0dd950dda298daa` |
-| `dtbo.img` | `work/los/dtbo.img` (LineageOS 24.0 `x1s`, 2026-12-11) | 8 388 608 | `a3c084c0d544939c6df306ea33d484498dcdc480bce5539df9b05192bfb6a2bf` |
-| `product.img` (inside `super.img`) | `work/out/product.img` | 3 873 406 976 | `f0fab67bca7fcfe27a9487dff027ace35392ae247842eb28bffe0ba64a2f407c` |
-| `mi_ext.img` (inside `super.img`) | `work/out/mi_ext.img` | 1 202 462 720 | `f40d7e0e344ee671eaccddb427abe79d6f38285af3cfeb9c7fd6a4ec8891775b` |
-| `system.img` (inside `super.img`) | `work/out/system.img` | 740 294 656 | `a62757a16446f3849f41185ec0d3d874fc6d587215435d015393e6a25a509fcd` |
-| `system_ext.img` (inside `super.img`) | `work/out/system_ext.img` | 720 371 712 | `6cd8b0a130c920c849b021cacce7cfe2bf0df0692ed459ff51e23ec45c50502f` |
-| `vendor.img` (inside `super.img`) | `work/out/vendor.img` | 249 561 088 | `d32c3bcdd2decf3a8f4dc1f24f18fb5ae13d9cb979a048fd0022a1d1939a78cd` |
-| `odm.img` (inside `super.img`) | `work/out/odm.img` | 1 048 576 | `6b97896e6a9f6906317f05ec6a4ea0bc5ffd495da1006f9291a68db623bc3a9b` |
+| `super.img` | `work/out/super.img` | 9 382 658 048 | `2c7e72af5a5272cebc3c85b3b38c15caf86fbb947d694a79c6c5b44e057eca1e` |
+| `boot.img` | `work/out/boot-hyos990-x1s.img` | 46 051 328 | `f8e23cd9e0f8e5cfe6705965f888321f604a25539197a8b40c6fc4163396ba56` |
+| `dtbo.img` | `work/out/dtbo.img` (LineageOS 24.0 `x1s`, 2026-12-11) | 8 388 608 | `a3c084c0d544939c6df306ea33d484498dcdc480bce5539df9b05192bfb6a2bf` |
+| `product.img` (inside `super.img`) | `work/out/product.img` | 3 873 394 688 | `3a04ea4b77e2e5ce3d85a53988340d6e1a5661e3b955774a6c58b701a2d1a418` |
+| `mi_ext.img` (inside `super.img`) | `work/out/mi_ext.img` | 1 202 286 592 | `8f5247c48e084a9dbc72c8197a60ca09fb0ac6cd104df13dd876c9a8e768c656` |
+| `system.img` (inside `super.img`) | `work/out/system.img` | 744 517 632 | `b4e339346e8aa65d51fe268532207180e298ef2cabb9a5b6374a95de1d3b1698` |
+| `system_ext.img` (inside `super.img`) | `work/out/system_ext.img` | 719 745 024 | `b5c6a7c5a82207402740f194d23f85f80b2c9b67ecae0ecc5c091e86dbf7d8f0` |
+| `vendor.img` (inside `super.img`) | `work/out/vendor.img` | 249 774 080 | `1a2a9a8e9056394da5053208689ef4fc7a5af1094934f74d269a962d44f1aee5` |
+| `odm.img` (inside `super.img`) | `work/out/odm.img` | 8 192 | `6b97896e6a9f6906317f05ec6a4ea0bc5ffd495da1006f9291a68db623bc3a9b` |
 
 The logical sizes in the `super` table are 1 MiB-aligned and can be larger
-than the source image files. After the final rebuild, verify the table and
-every hash with the commands in
+than the source image files. Verify the table and every hash with the commands in
 [`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md).
 
 ## 6. Install in TWRP
@@ -238,8 +232,7 @@ every hash with the commands in
 For the full step-by-step guide, including the bootloop path and error
 codes, see [`docs/INSTALL.md`](INSTALL.md). Summary:
 
-1. Verify the zip on a computer against the final size and SHA-256 published
-   on this page after the rebuild.
+1. Verify the zip on a computer against the final size and SHA-256 in section 5.
 2. Boot the S20 (`x1s`) into TWRP. The installer needs `unzip`, `dd`,
    `sha256sum` and `blockdev` (or the equivalent block-size sysfs entry)
    available in TWRP.
@@ -260,7 +253,7 @@ codes, see [`docs/INSTALL.md`](INSTALL.md). Summary:
 
 Written by the installer:
 
-| Target | Image | Bytes written (candidate) |
+| Target | Image | Bytes written |
 |---|---|---:|
 | `/dev/block/by-name/super` | `super.img` | 9 382 658 048 |
 | `/dev/block/by-name/boot` | `boot.img` | 46 051 328 |
@@ -414,11 +407,11 @@ or damaged, Odin with the stock firmware is the recovery path; the
 
 ## 9. Rebuild and publication
 
-The final zip is rebuilt only after `fixes/refusals` is merged into `main`.
-The complete gate is in
+The final zip includes `fixes/refusals`; it has been audited and verified
+offline, and only publication remains. The complete gate is in
 [`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md).
 
-Expected publication commands, to run only with the final zip:
+Publication commands (not run here; no release or upload was made):
 
 ```sh
 # 1. Verify the final zip.
@@ -443,9 +436,9 @@ returned size = local size, returned MD5 = local MD5 when present, and HTTP
 write `reports/release-url-hyperos4.txt`. It never creates a release and
 never announces a link.
 
-Do not commit `work/HyperOS4-S20.zip` to git. After the final upload, update
-this page with the final sizes, hashes and verified link, then publish the
-release page only when the owner approves.
+Do not commit `work/HyperOS4-S20.zip` to git. After the upload, add the
+verified link to this page, then publish the release page only when the owner
+approves.
 
 ## 10. Documentation map
 
