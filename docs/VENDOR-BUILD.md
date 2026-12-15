@@ -1,5 +1,13 @@
 # Vendor image build for HyperOS 4 on Galaxy S20 (x1s)
 
+> **Historical stage record — initial vendor rebuild.** The values below
+> (249 479 168 bytes, `d32c3bcd…`, 1 357 inodes and the policy recorded here)
+> describe the vendor before the three HALs and SELinux changes of
+> `fixes/refusals`. The final vendor in the zip is 249 774 080 bytes
+> (`1a2a9a8e…`), 1 368 entries, with `precompiled_sepolicy` 1 227 789 bytes
+> (`11d5fe53…`); see [`docs/FIXES.md`](FIXES.md) sections 3–4, 6 and 8 and
+> [`docs/SUPER-ASSEMBLY.md`](SUPER-ASSEMBLY.md).
+
 Date: 15 December 2026. Target: Galaxy S20 5G (`x1s`, SM-G981B, Exynos 990).
 
 Base: the LineageOS 24.0 `x1s` nightly vendor extracted for piece 4
