@@ -4,6 +4,16 @@ Written on 15 December 2026 against the first commits of
 `camzzz67/hyperos4-s20`. This page says what is measured and checked, and what
 does not exist yet. Nothing here says that the port boots on a phone.
 
+## 0. Current direction (15 December 2026)
+
+The primary base is now LineageOS 24.0 vendor and kernel for `x1s`, with the
+HyperOS 4 adaptations of `At30c/HyOS990` (`epoll_pwait2` syscall 441 for
+Linux 4.19, SELinux 30.0 generator, VNDK 30, AIDL graphics V2/V5, MIVI camera
+adapter, HIDL 6.0 audio, 64-bit-only ABI, virtual A/B). The factory Samsung
+Android 11 vendor is a secondary, unproven path. See
+[`BASE-DECISION.md`](BASE-DECISION.md) and `EXISTING-PORTS.md` on branch
+`research/existing-ports`.
+
 ## 1. What exists
 
 - Repository scaffold: README, licence, provenance, device facts, source
@@ -13,8 +23,9 @@ does not exist yet. Nothing here says that the port boots on a phone.
   partition inspection, EROFS format, SELinux/VNDK gaps, `super` budget.
 - Adapted tooling: payload fetch and reader, `super` builder and liblp reader,
   TWRP shell installer scripts, zip audit and its selftest.
-- No ROM zip, no built image, no release. The proprietary source files are not
-  stored in the repository.
+- Reproducible build inputs and raw images were removed on 15 December 2026
+to keep disk space free for the LineageOS-based build.
+- No release. The proprietary source files are not stored in the repository.
 
 ## 2. Fixed sizes of the phone
 

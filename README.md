@@ -15,11 +15,15 @@ every piece reused here is listed in [`docs/PORT.md`](docs/PORT.md) and
 
 ## State
 
-The source OTA is retained, downloaded, checked and decoded; the repository
-holds the measurements and the adapted tooling for payload reading, `super`
-building, the TWRP zip and the zip audit. No ROM zip is built yet. No boot on a
-phone has been observed in this repository, and nothing here states that the
-port boots.
+The base decision is now LineageOS 24.0 vendor and kernel for `x1s`, with the
+HyperOS 4 adaptations proven by `At30c/HyOS990` on the Exynos 990 S20+ LTE
+(`y2slte`). The factory Samsung Android 11 vendor is kept as an unproven
+secondary path. See [`docs/BASE-DECISION.md`](docs/BASE-DECISION.md).
+
+The repository also holds the measurements and adapted tooling for payload
+reading, `super` building, the TWRP zip and the zip audit. No boot on a phone
+has been observed in this repository, and nothing here states that the port
+boots.
 
 Details and controls: [`docs/STATE.md`](docs/STATE.md).
 
@@ -131,6 +135,7 @@ No ROM zip exists yet; no boot on a phone is established.
 | [`docs/PORT.md`](docs/PORT.md) | What is reused from `originos7-s20`, what changes for HyperOS, target pipeline |
 | [`docs/OBSTACLES.md`](docs/OBSTACLES.md) | First real obstacles for the next phases |
 | [`docs/STATE.md`](docs/STATE.md) | State of the repository, controls and their result |
+| [`docs/BASE-DECISION.md`](docs/BASE-DECISION.md) | Base decision: LineageOS 24.0 vendor and kernel with HyOS990 adaptations |
 | [`tools/ota/`](tools/ota/) | Xiaomi OTA fetch and payload reader |
 | [`tools/super/`](tools/super/) | `super.img` builder and liblp reader |
 | [`tools/audit/`](tools/audit/) | TWRP zip audit, device sizes, selftest |
