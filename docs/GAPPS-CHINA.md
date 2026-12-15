@@ -276,9 +276,9 @@ Tree layout: `<root>/system/system/...`, `<root>/system_ext/...`,
 `<root>/system/system/...`, `mi_ext:/product/...` -> `<root>/mi_ext/product/...`.
 
 ```sh
-bash tools/device/stage-gapps-china.sh \\
-  --source-root /path/to/global-extracted \\
-  --dest-root /path/to/china-staged \\
+bash tools/device/stage-gapps-china.sh \
+  --source-root /path/to/global-extracted \
+  --dest-root /path/to/china-staged \
   --report reports/gapps-china-stage.tsv
 ```
 
@@ -368,7 +368,7 @@ Uncertainties:
 3. China has newer GSF (`17-16233046` vs `17-16114068`) and ConfigUpdater
    (`36.0.7` vs `36.0.6`), left untouched; Play sign-in/GMS updates untested.
 4. CN and staged international allowlists both name `com.google.android.gms`,
-   `.gsf`, `com.google.android.vending`; device merge behavior unchecked.
+   `.gsf`, `com.android.vending`; device merge behavior unchecked.
 5. 29 Google APEX modules stay absent (China keeps AOSP equivalents);
    ExtServices/PermissionController/HealthFitness/DeviceLock parity incomplete.
 6. AiCore/ASI/PrivateComputeServices/Gemini may need Qualcomm NPU or
