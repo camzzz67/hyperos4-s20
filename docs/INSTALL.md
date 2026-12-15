@@ -13,9 +13,9 @@ release record and the port status.
 | Item | Value |
 |---|---:|
 | File | `work/HyperOS4-S20.zip` |
-| Size | 9 436 744 103 bytes |
-| SHA-256 | `596642b34fcf2ebfb3556464ee45a2837f4f7c9cafe3a02a9f28c5d142f17c5a` |
-| MD5 | `c42ced7783fb7e5b77e18c929302030d` |
+| Size | 9 436 744 102 bytes |
+| SHA-256 | `149438412bedcaffcf44f806cb0c10218e9a19a9c2bbddac55e33bef303cb8fb` |
+| MD5 | `7214388489278fb94a2ac50597aba29b` |
 | Audit | PASS, 29 checks |
 
 Supported phone: Samsung Galaxy S20 `x1s`, models SM-G980F and SM-G981B.
@@ -41,8 +41,8 @@ md5sum HyperOS4-S20.zip
 ```
 
 The SHA-256 must be
-`596642b34fcf2ebfb3556464ee45a2837f4f7c9cafe3a02a9f28c5d142f17c5a` and the
-MD5 must be `c42ced7783fb7e5b77e18c929302030d`.
+`149438412bedcaffcf44f806cb0c10218e9a19a9c2bbddac55e33bef303cb8fb` and the
+MD5 must be `7214388489278fb94a2ac50597aba29b`.
 
 5. Put the zip on a microSD card if you can. This keeps it available if you
    format data in TWRP. The installer searches the current `ZIPFILE`, then
