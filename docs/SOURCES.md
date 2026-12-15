@@ -176,7 +176,7 @@ Partition sizes from the Xiaomi source and from the S20 factory base:
 | `mi_ext` | 1 219 289 088 | 1 163 MiB | Xiaomi (optional: overlay apps) |
 | `vendor` | 1 072 431 104 | 1 023 MiB | Samsung factory (base `base-v1.0.0`) |
 | `odm` | 540 672 | 1 MiB | Samsung factory (base `base-v1.0.0`) |
-| `odm` (Xiaomi, not used) | 3 541 372 928 | 3 378 MiB | Samsung |
+| `odm` (Xiaomi, not used) | 3 541 372 928 | 3 378 MiB | Xiaomi / Qualcomm |
 | `vendor` (Xiaomi, not used) | 538 628 096 | 514 MiB | Xiaomi / Qualcomm |
 
 Budget against the 9 382 658 048-byte image limit:
