@@ -1,5 +1,13 @@
 # HyperOS image rebuild for Galaxy S20 (x1s)
 
+> **Historical stage record — initial EROFS rebuild.** The rebuilt hashes and
+> sizes below are the stage-1 images before the settings/branding and
+> `fixes/refusals` changes. The final images in the zip are listed in
+> [`docs/FIXES.md`](FIXES.md) section 8 and [`docs/SUPER-ASSEMBLY.md`](SUPER-ASSEMBLY.md):
+> `system.img` 744 517 632 (`b4e339…`), `system_ext.img` 719 745 024 (`b5c6a7…`),
+> `product.img` 3 873 394 688 (`3a04ea…`), `mi_ext.img` 1 202 286 592 (`8f52…`),
+> `vendor.img` 249 774 080 (`1a2a9a…`).
+
 Date: 15 December 2026. Target: Galaxy S20 5G (`x1s`, SM-G981B, Exynos 990).
 
 Scope: the four HyperOS 4 stock images extracted from the OTA

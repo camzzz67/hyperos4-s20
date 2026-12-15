@@ -13,14 +13,14 @@ were kept untouched in `work/out/`.
 | Item | Value |
 |---|---:|
 | `work/out/super.img` size | 9 382 658 048 bytes (8 948 MiB) |
-| `work/out/super.img` SHA-256 | `3272cdd3d684a5a78efd869dcf88ace23a386abcabd4c0d7f4602837564b0a22` |
+| `work/out/super.img` SHA-256 | `2c7e72af5a5272cebc3c85b3b38c15caf86fbb947d694a79c6c5b44e057eca1e` |
 | `super` partition on the phone | 9 437 184 000 bytes (9 000 MiB) |
 | Remaining device margin | 54 525 952 bytes (52 MiB) |
-| Logical group `main` maximum | 9 432 989 696 bytes (8 996 MiB) |
-| Space used in group `main` | 6 787 432 448 bytes (6 473 MiB) |
-| Free space left in group `main` | 2 645 557 248 bytes (2 523 MiB) |
-| Last extent end | 6 788 481 024 bytes |
-| Zero padding after last extent | 2 594 177 024 bytes (2 474 MiB) |
+| Logical group `main` maximum | 9 435 086 848 bytes (8 998 MiB) |
+| Space used in group `main` | 6 793 723 904 bytes (6 479 MiB) |
+| Free space left in group `main` | 2 641 362 944 bytes (2 519 MiB) |
+| Last extent end | 6 794 772 480 bytes |
+| Zero padding after last extent | 2 587 885 568 bytes (2 468 MiB) |
 | Metadata format | liblp 10.0, header 128 bytes, tables 616 bytes, max 65 536 bytes, 2 slots |
 | Alignment / logical block size | optimal alignment 1 048 576 bytes (1 MiB), logical block size 4096 bytes |
 
@@ -88,24 +88,24 @@ image is not already 1 MiB aligned. All temporary copies were in
 
 | Partition | Input image bytes | Aligned partition bytes | Rounded MiB |
 |---|---:|---:|---:|
-| `system` | 739 262 464 | 740 294 656 | 706 |
-| `system_ext` | 719 810 560 | 720 371 712 | 687 |
+| `system` | 744 517 632 | 745 537 536 | 711 |
+| `system_ext` | 719 745 024 | 720 371 712 | 687 |
 | `product` | 3 873 394 688 | 3 873 439 744 | 3 694 |
-| `mi_ext` | 1 202 462 720 | 1 202 716 672 | 1 147 |
-| `vendor` | 249 479 168 | 249 561 088 | 238 |
+| `mi_ext` | 1 202 286 592 | 1 202 716 672 | 1 147 |
+| `vendor` | 249 774 080 | 250 609 664 | 239 |
 | `odm` | 8 192 | 1 048 576 | 1 |
-| **Total** | | **6 787 432 448** | **6 473** |
+| **Total** | | **6 793 723 904** | **6 479** |
 
 The exact `lpmake` invocation (one lpmake pass):
 
 ```
-.dl/bin/lpmake --device super:9437184000 --metadata-size 65536 --super-name super --metadata-slots 2 --group main:9432989696 --partition system:readonly:740294656:main --image system=work/tmp/superwork/super/system.img --partition system_ext:readonly:720371712:main --image system_ext=work/tmp/superwork/super/system_ext.img --partition product:readonly:3873439744:main --image product=work/tmp/superwork/super/product.img --partition mi_ext:readonly:1202716672:main --image mi_ext=work/tmp/superwork/super/mi_ext.img --partition vendor:readonly:249561088:main --image vendor=work/tmp/superwork/super/vendor.img --partition odm:readonly:1048576:main --image odm=work/tmp/superwork/super/odm.img --output work/out/super.img
+.dl/bin/lpmake --device super:9437184000 --metadata-size 65536 --super-name super --metadata-slots 2 --group main:9435086848 --partition system:readonly:745537536:main --image system=work/tmp/superwork/super/system.img --partition system_ext:readonly:720371712:main --image system_ext=work/tmp/superwork/super/system_ext.img --partition product:readonly:3873439744:main --image product=work/tmp/superwork/super/product.img --partition mi_ext:readonly:1202716672:main --image mi_ext=work/tmp/superwork/super/mi_ext.img --partition vendor:readonly:250609664:main --image vendor=work/tmp/superwork/super/vendor.img --partition odm:readonly:1048576:main --image odm=work/tmp/superwork/super/odm.img --output work/out/super.img
 ```
 
 `lpmake` wrote a 9 437 184 000-byte raw image. The repository script then cut
 it to the project `super.img` cut limit of 9 382 658 048 bytes (device size
 less 52 MiB), removing only zero padding after the last extent; this was
-checked (all 2 594 177 024 bytes after the last extent are zero). No second
+checked (all 2 587 885 568 bytes after the last extent are zero). No second
 `lpmake` pass was made. `lpmake` printed its usual six
 `Invalid sparse file format at header magic` probe lines for the raw padded
 inputs; it returned 0.
@@ -140,12 +140,12 @@ Partition table summary:
 
 | Partition | Partition bytes | Start sector | Extent sectors | End sector (exclusive) | Group | Attributes |
 |---|---:|---:|---:|---:|---|---|
-| `system` | 740 294 656 | 2048 | 1 445 888 | 1 447 936 | `main` | readonly |
-| `system_ext` | 720 371 712 | 1 447 936 | 1 406 976 | 2 854 912 | `main` | readonly |
-| `product` | 3 873 439 744 | 2 854 912 | 7 565 312 | 10 420 224 | `main` | readonly |
-| `mi_ext` | 1 202 716 672 | 10 420 224 | 2 349 056 | 12 769 280 | `main` | readonly |
-| `vendor` | 249 561 088 | 12 769 280 | 487 424 | 13 256 704 | `main` | readonly |
-| `odm` | 1 048 576 | 13 256 704 | 2 048 | 13 258 752 | `main` | readonly |
+| `system` | 745 537 536 | 2048 | 1 456 128 | 1 458 176 | `main` | readonly |
+| `system_ext` | 720 371 712 | 1 458 176 | 1 406 976 | 2 865 152 | `main` | readonly |
+| `product` | 3 873 439 744 | 2 865 152 | 7 565 312 | 10 430 464 | `main` | readonly |
+| `mi_ext` | 1 202 716 672 | 10 430 464 | 2 349 056 | 12 779 520 | `main` | readonly |
+| `vendor` | 250 609 664 | 12 779 520 | 489 472 | 13 268 992 | `main` | readonly |
+| `odm` | 1 048 576 | 13 268 992 | 2 048 | 13 271 040 | `main` | readonly |
 
 Every partition has one linear extent on block device `super`.
 
@@ -158,7 +158,7 @@ Size: 9437184000 bytes
 Flags: none
 
 Group default: maximum size 0 bytes, flags none
-Group main: maximum size 9432989696 bytes, flags none
+Group main: maximum size 9435086848 bytes, flags none
 ```
 
 `lpdumps` reports 744 bytes of metadata, 616 bytes of tables, 65 536 bytes
@@ -175,7 +175,7 @@ sector 2048 (1 MiB offset).
    returned exit 0 and `TABLE OK: 6 partition(s) at the expected sizes`.
    The expected sizes were the real image sizes rounded up to 1 MiB. The
    superblock values matched: super 9 437 184 000 bytes, group maximum
-   9 432 989 696 bytes, alignment 1 048 576 bytes.
+   9 435 086 848 bytes, alignment 1 048 576 bytes.
 3. **`lpunpack work/out/super.img work/tmp/lpunpack`** extracted all six
    partitions. For each partition, the first bytes up to the input image size
    had the same SHA-256 as the input image, and the remaining bytes up to the
@@ -183,16 +183,16 @@ sector 2048 (1 MiB offset).
 
 | Image | Input size | Packed size | Input SHA-256 | Prefix SHA match | Padding zero |
 |---|---:|---:|---|---|---|
-| `system` | 739 262 464 | 740 294 656 | `a62757a16446f3849f41185ec0d3d874fc6d587215435d015393e6a25a509fcd` | yes | yes |
-| `system_ext` | 719 810 560 | 720 371 712 | `6cd8b0a130c920c849b021cacce7cfe2bf0df0692ed459ff51e23ec45c50502f` | yes | yes |
-| `product` | 3 873 394 688 | 3 873 439 744 | `196020acd0c86577334dbd7063866ddf489847d6ea989767cb3e083d558225dc` | yes | yes |
-| `mi_ext` | 1 202 462 720 | 1 202 716 672 | `134087b175526bec3884c5de238aa0a51a4de79bca3e4ddcfd57b331402e95e5` | yes | yes |
-| `vendor` | 249 479 168 | 249 561 088 | `d32c3bcdd2decf3a8f4dc1f24f18fb5ae13d9cb979a048fd0022a1d1939a78cd` | yes | yes |
+| `system` | 744 517 632 | 745 537 536 | `b4e339346e8aa65d51fe268532207180e298ef2cabb9a5b6374a95de1d3b1698` | yes | yes |
+| `system_ext` | 719 745 024 | 720 371 712 | `b5c6a7c5a82207402740f194d23f85f80b2c9b67ecae0ecc5c091e86dbf7d8f0` | yes | yes |
+| `product` | 3 873 394 688 | 3 873 439 744 | `3a04ea4b77e2e5ce3d85a53988340d6e1a5661e3b955774a6c58b701a2d1a418` | yes | yes |
+| `mi_ext` | 1 202 286 592 | 1 202 716 672 | `8f5247c48e084a9dbc72c8197a60ca09fb0ac6cd104df13dd876c9a8e768c656` | yes | yes |
+| `vendor` | 249 774 080 | 250 609 664 | `1a2a9a8e9056394da5053208689ef4fc7a5af1094934f74d269a962d44f1aee5` | yes | yes |
 | `odm` | 8 192 | 1 048 576 | `6b97896e6a9f6906317f05ec6a4ea0bc5ffd495da1006f9291a68db623bc3a9b` | yes | yes |
 
 4. **Size and tail check**: `super.img` is 9 382 658 048 bytes, below the
    9 437 184 000-byte device size by 54 525 952 bytes (52 MiB). The last
-   extent ends at byte 6 788 481 024; all bytes after it up to the end of the
+   extent ends at byte 6 794 772 480; all bytes after it up to the end of the
    image are zero. The image is raw, not sparse.
 
 The `work/tmp/lpunpack/` extraction directory was deleted after the check.
@@ -202,8 +202,8 @@ with `super.img`.
 ## 6. How to rebuild
 
 1. Check free space with `df -BG .` (at least 20 GB free). The five input
-   images must be in `work/out/` with the sizes and SHA-256 values recorded
-   in `docs/IMAGES-REBUILD.md`. `work/out/odm.img` must be present with
+   images must be in `work/out/` with the final sizes and SHA-256 values in
+   `docs/FIXES.md` section 8. `work/out/odm.img` must be present with
    SHA-256 `6b97896e6a9f6906317f05ec6a4ea0bc5ffd495da1006f9291a68db623bc3a9b`;
    if it is missing, rebuild it from the `/odm` subtree of
    `work/out/vendor.img` with the metadata-preserving tar and the `mkfs.erofs`
@@ -231,7 +231,7 @@ OUT=$PWD/work/out WORK=$PWD/work/tmp/superwork REPORT=$PWD/work/tmp/super-report
 
 ```
 .dl/bin/lpdumps work/out/super.img
-python3 tools/super/lp-read.py work/out/super.img system=740294656 system_ext=720371712 product=3873439744 mi_ext=1202716672 vendor=249561088 odm=1048576
+python3 tools/super/lp-read.py work/out/super.img system=745537536 system_ext=720371712 product=3873439744 mi_ext=1202716672 vendor=250609664 odm=1048576
 rm -rf work/tmp/lpunpack && mkdir -p work/tmp/lpunpack
 .dl/bin/lpunpack work/out/super.img work/tmp/lpunpack
 sha256sum work/out/super.img
