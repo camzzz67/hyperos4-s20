@@ -1,0 +1,32 @@
+# Tools
+
+Scripts reused from `camzzz67/originos7-s20` and adapted for the HyperOS 4 port
+of the Galaxy S20 (`x1s`, SM-G981B). See `docs/PORT.md` for each change.
+
+| Path | Role |
+|---|---|
+| `tools/ota/fetch-ota.sh` | Download the Xiaomi 17 OTA, check size and SHA256, extract and check `payload.bin`, optionally rebuild one partition. |
+| `tools/ota/extract-ota.py` | Pure-Python reader for the AOSP `payload.bin` (list, rebuild one partition, check operation hashes). Adapted from `hw/vivo/extract-ota.py` of `originos7-s20`. |
+| `tools/super/make-super.sh` | Build one raw `super.img` for the S20 with `lpmake`: device 9 437 184 000 bytes, 52 MiB margin, five logical partitions rounded to 1 MiB, table read back. Adapted from `ci/make-super.sh` of `originos7-s20`. |
+| `tools/super/lp-read.py` | liblp metadata reader and checker. Taken unchanged from `originos7-s20`. |
+| `tools/audit/audit-zip.sh` | Static audit of a TWRP zip: contents, sizes, raw super, write targets, size checks, read-back. Adapted from `originos7-s20`. |
+| `tools/audit/devices.conf` | Partition sizes of the S20 (`x1s`) used by the audit, and the `TEST` fake device. |
+| `tools/audit/selftest.sh` | Builds a safe and an unsafe fake zip and checks that the audit passes the first and refuses the second. |
+| `tools/audit/deep-scan.py` | Helper for `audit-zip.sh --deep`: size, SHA256 and last non-zero byte of a streamed `super.img`. |
+
+Installer scripts of the TWRP zip are in `assets/`:
+
+| File | Role |
+|---|---|
+| `assets/update-binary` | Shell installer run by TWRP: model check, backup of `boot` and `dtbo`, size check, `super` write and read-back, `boot` and `dtbo` write and read-back. |
+| `assets/install-logical.sh` | Writes the whole `super.img` in one pass (or, as a fallback, the five images into the existing table). |
+| `assets/check-super.sh` | Compares the real size of the `super` partition with the size of `super.img` before any write. |
+| `assets/updater-script` | Stub required by recoveries; TWRP runs the shell `update-binary`. |
+
+Example checks:
+
+```sh
+bash tools/audit/selftest.sh
+PATH="$PWD/work/bin:$PATH" bash tools/super/make-super.sh
+python3 tools/ota/extract-ota.py --payload work/ota/payload.bin --list
+```
