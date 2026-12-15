@@ -29,10 +29,10 @@ built images and archives; confirmation on a physical `x1s` is still expected.
 
 `90ddb113acd1a3ba83694d94a82bce15888900d1` is the integration commit on
 `fixes/refusals` that adds these fixes and this document; every fix above is
-part of that integration commit. The upstream commits are the source revisions
-the ported code and binary patterns come from. The binaries and images under
-`work/` are build outputs and are not stored in git (`.gitignore` excludes
-`work/`).
+part of that integration commit.
+The upstream commits are the source revisions the ported code and binary
+patterns come from. The binaries and images under `work/` are build outputs and
+are not stored in git (`.gitignore` excludes `work/`).
 
 ## 2. BPF locks on kernel 4.19 (priority 0)
 
@@ -398,6 +398,56 @@ confirmation is expected on a physical x1s. `bash tools/audit-zip.sh
 work/HyperOS4-S20.zip` returned **AUDIT: PASS — 29 check(s) passed, 0 blocking
 problem(s)**.
 
+**Independent re-verification (fresh extraction, 15 December 2026).** The zip
+was re-extracted into a fresh folder and checked without relying on the
+intermediate files. Re-measured results: size **9,437,106,850 bytes**, SHA-256
+`f243579f02cd2c12c6553fd591c7c8f1ba76ad408a2956343d7b511763a046b6`, MD5
+`e833e6a03043ef5b538d30d569a87ab0`; `FLASH-INFO.txt` and `images.sha256`
+sums match the zip. The active `super.img` table is the one recorded in
+`docs/SUPER-ASSEMBLY.md` (not the old section 4 offsets): `system`
+745,537,536 bytes at sector 2048, `system_ext` 720,371,712 at 1,458,176,
+`product` 3,873,439,744 at 2,865,152, `mi_ext` 1,202,716,672 at 10,430,464,
+`vendor` 250,609,664 at 12,779,520, `odm` 1,048,576 at 13,268,992; group
+`main` maximum 9,435,086,848, total data 6,793,723,904, last extent ends at
+byte 6,794,772,480 and the 2,587,885,568-byte tail is all zero. All six
+partitions were extracted again, their prefix hashes match the table in
+section 8, their padded tails are zero and `fsck.erofs -d2` returns 0 for all
+six.
+
+The tethering APEX is `/system/apex/com.android.tethering.apex` (30,290,472
+bytes, SHA-256 `d863990d…`); its payload is `1ae93e85…`, `apex_pubkey`
+SHA-256 `7728e30f…` matches `work/keys/avb.avbpubkey`, the v2+v3 container
+signatures and payload digest verify with the AOSP certificate, and the
+`netbpfload` bytes at `0xa570`, `0xa5a4`, `0xa5cc` are `09/06/09 00 00 14`
+(patched branches), `libnetd_updatable.so` at `0x92f4` is `e4 00 00 14`,
+and `netd.o` at `0x2944c`/`0x29b54` is `00 00 01`; the stock compressed
+tethering APEX and stale OAT files are absent. The vendor contains the three
+HAL binaries/services (fingerprint, display feature, perf) with five AIDL
+interfaces (`IFingerprint`, `IXiaomiFingerprint`, `IDisplayFeature`, `IPerf`,
+`IUniperf`), VINTF manifests, rc files, fingerprint properties, ueventd rule,
+SELinux CIL/property/service/file contexts and compiled policy symbols; the
+product tree contains the four signed overlays (Wi-Fi false for both normal
+and mainline, 120/60 Hz, 0.85 scales) and defaults script/rc; `mi_ext
+/etc/build.prop` line 42 carries `ro.mi.os.version.incremental=for x1s by tt:@flobrg59`.
+The boot image header v2 has kernel `126f1526…` (43,507,728 bytes), ramdisk
+2,195,608 bytes, DTB 342,016 bytes, header ID `6cc5d706…`; the first-stage
+`system/etc/fstab.exynos990` has all six logical entries with `/odm` and
+`/mnt/vendor/mi_ext`; `dtbo.img` is the 8,388,608-byte LineageOS image.
+
+**Negative tests on a copy of the zip.** Three separate altered copies were
+tested with unchanged `images.sha256`: (1) one byte of `netbpfload` changed in
+the APEX payload (system EROFS rebuilt, then injected into the zip's
+`super.img`), (2) all `hyos_displayfeature` domain/context lines removed from
+the vendor policy files (vendor EROFS rebuilt and injected), (3) the branding
+changed to `…@flobrg58` in `mi_ext /etc/build.prop` (injected). For each case
+`bash tools/audit-zip.sh <copy>` returned **exit code 1** with
+`AUDIT: REFUS - 1 blocking problem(s), 27 check(s) passed`; the single
+refusal is the `super.img` SHA-256 mismatch against `images.sha256`. This
+shell audit therefore protects integrity through the super image hash; it
+does not parse EROFS, APEX, SELinux or `build.prop` (the semantic checks are
+the independent checks above), and an altered super with a regenerated
+`images.sha256` would not be rejected by this script alone.
+
 ## 9. Permanent exclusions and items that remain impossible
 
 The following are **definitive exclusions** for this `x1s` build; they are not
@@ -488,3 +538,95 @@ git in `work/keys/` and are not distributed.
   `90ddb113acd1a3ba83694d94a82bce15888900d1` (this document); all five fixes are
   recorded in that commit.
 - No release, upload, phone flash or publication was performed.
+
+## 12. Reconstruction on the China base `OS4.0.8.0.XPCCNXM`
+
+The China base is documented on the `base/china` branch
+(`docs/BASE-CHINA-MANIFEST.md`, `docs/BASE-DECISION.md`). That branch and those
+files were not modified. The GApps layer is prepared separately. Do not copy
+the final `work/out/*.img`, `work/HyperOS4-S20.zip`, `FLASH-INFO.txt`,
+`images.sha256`, `check-super.sh` (`EXPECTED=9382658048`) or the final hashes
+below onto the China base: `OS4.0.8.0.XPCCNXM` has different stock images and
+sizes, and the BPF branch offsets and APEX contents must be measured again.
+Reapply the source changes from sections 2–7 to the China base, then rebuild
+all six EROFS images, `super.img`, `boot.img` and the zip (sections 7–8).
+
+### 12.1 Repository files changed by the merge into `main`
+
+After the merge commit of `fixes/refusals` into `main`, the repository changes
+relative to the previous `main` are documentation only:
+
+- added: `docs/FIXES.md`;
+- modified: `docs/INSTALL.md`, `docs/RELEASE-HYPEROS4.md`, `docs/SETTINGS.md`,
+  `docs/SUPER-ASSEMBLY.md`, `docs/DISK-BUDGET.md`, `docs/VENDOR-CHOICE.md`,
+  `docs/IMAGES-REBUILD.md`, `docs/VENDOR-BUILD.md`.
+
+No file under `tools/`, `assets/` or `base/china` is changed by the merge.
+
+### 12.2 Files added, replaced, modified or removed in the installed images
+
+This is the exact path list relative to the `OS4.0.1.0.XPCMIXM` + LineageOS
+24.0 `x1s` reference used here. Check each path against the China base
+manifest before applying; apply the same content/recipes and rebuild the
+images with the shared legacy-EROFS recipe.
+
+- `system.img` (new EROFS, 3,655 entries):
+  - add `/system/apex/com.android.tethering.apex` (patched `netbpfload`,
+    `libnetd_updatable.so`, `netd.o` and `service-connectivity.jar`, re-signed
+    APEX; measure the `OS4.0.8.0` offsets again);
+  - remove `/system/apex/com.google.android.tethering_compressed.apex`;
+  - remove the six stale dexpreopt files
+    `/system/framework/oat/arm64/apex@com.android.tethering@javalib@service-connectivity.jar@classes.{odex,odex.fsv_meta,vdex,vdex.fsv_meta,art,art.fsv_meta}`;
+  - no other path change.
+- `system_ext.img`: no path change (rebuilt unchanged with the shared recipe).
+- `product.img` (new EROFS, 2,216 entries):
+  - replace `/product/overlay/AospWifiResOverlay.apk` and
+    `/product/overlay/AospWifiResOverlay_mainline.apk`;
+  - add `/product/overlay/HyperOS4FrameworkOverlay.apk`,
+    `/product/overlay/HyperOS4SettingsProviderOverlay.apk`,
+    `/product/etc/hyperos4_defaults.sh` (mode 0755) and
+    `/product/etc/init/init.hyperos4_defaults.rc`.
+- `mi_ext.img` (351 entries):
+  - modify `/etc/build.prop` (image path; mounted at
+    `/mnt/vendor/mi_ext/etc/build.prop`), line 42,
+    `ro.mi.os.version.incremental=for x1s by tt:@flobrg59`.
+- `vendor.img` (new EROFS, 1,368 entries):
+  - add the 11 new entries: the display-feature HAL
+    `/vendor/bin/hw/vendor.xiaomi.hardware.displayfeature-service.hyos990`,
+    `/vendor/etc/init/hyos990-displayfeature.rc`,
+    `/vendor/etc/vintf/manifest/vendor.xiaomi.hardware.displayfeature-hyos990.xml`;
+    the perf HAL `/vendor/bin/hw/vendor.hyos990.perf-service`,
+    `/vendor/etc/init/hyos990-perf.rc`,
+    `/vendor/etc/vintf/manifest/vendor.qti.hardware.perf2-hyos990.xml`,
+    `/vendor/etc/vintf/manifest/vendor.xiaomi.hardware.uniperf-hyos990.xml`;
+    `/vendor/etc/hyos-fingerprint/ORIGIN.txt`,
+    `/vendor/etc/hyos-fingerprint/NOTICE`,
+    `/vendor/etc/hyos-fingerprint/SHA256SUMS` and their directory;
+  - replace the existing fingerprint HAL files:
+    `/vendor/bin/hw/android.hardware.biometrics.fingerprint-service.samsung`,
+    `/vendor/etc/init/android.hardware.biometrics.fingerprint-service.samsung.rc`
+    and
+    `/vendor/etc/vintf/manifest/android.hardware.biometrics.fingerprint-service.samsung.xml`;
+  - modify `/vendor/build.prop` (the eight fingerprint/FOD lines of section 3),
+    `/vendor/etc/ueventd.rc` (`/dev/hyperos_perf 0660 system system`),
+    `/vendor/etc/selinux/vendor_sepolicy.cil`,
+    `/vendor/etc/selinux/precompiled_sepolicy`,
+    `/vendor/etc/selinux/vendor_property_contexts`,
+    `/vendor/etc/selinux/vendor_service_contexts` (the four new service
+    contexts of section 3/4/6) and
+    `/vendor/etc/selinux/vendor_file_contexts` (the display-feature, perf and
+    `/dev/hyperos_perf` entries, plus the fingerprint regex already present).
+- `odm.img`: no path change (rebuilt unchanged, 13 entries).
+- Boot: replace `boot.img` with the built 4.19.325 kernel (`Image`
+  `126f1526…` including `CONFIG_HYOS_PERF=y`) and the rebuilt LZ4-legacy
+  ramdisk whose only changed entry is `system/etc/fstab.exynos990` (adds the
+  `odm` `/odm` and `mi_ext` `/mnt/vendor/mi_ext` lines); keep the LineageOS
+  `dtbo.img` unchanged.
+- Zip/installer: regenerate `FLASH-INFO.txt`, `images.sha256` and
+  `check-super.sh` (`EXPECTED`) from the China-base sizes; `install-logical.sh`,
+  `update-binary` and `updater-script` need no change unless the asset scripts
+  themselves change.
+
+After rebuilding on China base, rerun the full audit and all semantic checks
+above (APEX signature, HAL/VINTF/SELinux, overlays, branding, boot/fstab,
+`super` table, `FLASH-INFO`/zip hashes) before reporting PASS.
