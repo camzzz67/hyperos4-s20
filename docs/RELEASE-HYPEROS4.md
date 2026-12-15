@@ -1,76 +1,182 @@
-# Release record: HyperOS 4 TWRP zip for Galaxy S20 (x1s)
+# HyperOS 4 for Galaxy S20 (`x1s`)
 
-Date: 15 December 2026. Target: Galaxy S20 `x1s` (SM-G980F / SM-G981B,
-Exynos 990).
+**for x1s by tt:@flobrg59**
 
-Status: local release candidate at `work/HyperOS4-S20.zip`. The zip passed its
-audit on this machine. No GitHub release was published, nothing was flashed,
-and no phone was used. The build has not been tested on a phone; see
-`docs/STATE.md` for the port status.
+Author: Matt (camzzz), TikTok `@flobrg59`. Date: 15 December 2026.
 
-This build includes the settings and branding changes: the OS version string
-in Settings > About phone, default animation scales of 0.85, 120 Hz, and native
-blur. See `docs/SETTINGS.md` for the property, the overlays, the first-boot
-script and the verification commands. The images `product.img` and
-`mi_ext.img` contain these changes; the final step also rebuilt
-`boot-hyos990-x1s.img` to mount `odm` and `mi_ext` in the first-stage fstab,
-then rebuilt `super.img` (byte-identical) and the zip.
+Target: Samsung Galaxy S20 `x1s` — SM-G980F / SM-G981B (Exynos 990), TWRP
+shell zip.
 
-## 1. Identity of the zip
+> **Publication status.** This is the publication candidate prepared before
+> the final rebuild. The final zip is rebuilt after the `fixes/refusals`
+> branch (BPF refusal fix) is merged into `main`. Every size and fingerprint
+> in this page is the 15 December 2026 candidate and **must be updated after
+> that merge and rebuild** using
+> [`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md). The
+> download link is written by `tools/publish/upload-gofile.sh` to
+> `reports/release-url-hyperos4.txt` and added here only after the final zip
+> passes that checklist. No release is created and no link is announced
+> before then.
 
-| Item | Value |
-|---|---:|
-| Path | `work/HyperOS4-S20.zip` |
-| Size | 9 437 106 597 bytes |
-| SHA-256 | `1f46330e07387d35a8e26d3934dd4586b39e7fd4b410bedd9bd7cc7c25e547d1` |
-| MD5 | `6312b09a57187a939945e5efd564cdf7` |
-| Audit | PASS, 29 checks, 0 blocking problem |
-| Audit command | `bash tools/audit-zip.sh work/HyperOS4-S20.zip` |
+## 1. What this ROM is
 
-The audit also refuses a test zip whose `update-binary` decompresses an entry
-into `/tmp`: that fixture returned REFUS (exit 1) with the `/tmp` message.
+HyperOS 4 for the Galaxy S20 (`x1s`, Exynos 990), built from the Xiaomi 17
+Global HyperOS 4 OTA (`pudding_global`, `OS4.0.1.0.XPCMIXM`, Android 17,
+SDK 37) on the LineageOS 24.0 `x1s` vendor and Linux 4.19.325 kernel base
+with the `At30c/HyOS990` patches and adaptations.
 
-## 2. Contents of the zip
+The zip carries one raw `super.img` with six logical partitions (`system`,
+`system_ext`, `product`, `mi_ext`, `vendor`, `odm`), a `boot.img` rebuilt for
+the first-stage `odm` and `mi_ext` mounts, and the LineageOS 24.0 `x1s`
+`dtbo.img`. The HyperOS images are stored in the legacy EROFS layout that
+the 4.19 kernel reads (no compact indexes, no `LZ4_0PADDING`). Google Mobile
+Services and the Play Store remain in the images; no package was removed and
+no root patch is included.
 
-The zip has nine entries. The three image files are stored uncompressed; the
-small text files are deflated.
+Settings and branding in this build:
+
+- OS version row in Settings > About phone: **`for x1s by tt:@flobrg59`**
+  (`ro.mi.os.version.incremental` in `mi_ext` `/etc/build.prop`).
+- Default window and transition animation scales: **0.85**.
+- Default animator duration scale: **0.85** (first-boot service).
+- Window blurs enabled (`disable_window_blurs=0`), peak and minimum refresh
+  rate defaults **120 Hz**.
+- First-stage fstab mounts `odm` at `/odm` and `mi_ext` at
+  `/mnt/vendor/mi_ext`.
+- Root is separate: the boot image is a 4.19 non-GKI kernel and is not
+  patched for root in this zip. Magisk can patch it separately; KernelSU
+  needs a kernel or LKM rebuild.
+
+Technical records for each change are in [`docs/SETTINGS.md`](SETTINGS.md),
+[`docs/IMAGES-REBUILD.md`](IMAGES-REBUILD.md),
+[`docs/VENDOR-BUILD.md`](VENDOR-BUILD.md),
+[`docs/VENDOR-CHOICE.md`](VENDOR-CHOICE.md),
+[`docs/SUPER-ASSEMBLY.md`](SUPER-ASSEMBLY.md) and
+[`docs/DEVICE.md`](DEVICE.md).
+
+## 2. Base and credits
+
+### 2.1 Base sources
+
+| Source | Role in this release | Terms / note |
+|---|---|---|
+| Xiaomi 17 Global HyperOS 4 OTA, codename `pudding`, `pudding_global`, version `OS4.0.1.0.XPCMIXM`, Android 17 (SDK 37), build `CP2A.260605.016`, security patch 2026-10-01 | `system`, `system_ext`, `product`, `mi_ext` source images, HyperOS framework, apps and Settings; OTA SHA-256 `4c456401b1ccf0e330cd29fc6d49f1cdacc8d9cdfb0c7b26f8a5457d0920f866` | Proprietary Xiaomi firmware, not redistributed here. OTA URL and measurements: [`docs/SOURCES.md`](SOURCES.md). |
+| LineageOS 24.0 `x1s`, nightly 2026-12-11 (`lineage-24.0-20261211-nightly-x1s-signed.zip`) | `vendor.img` base (rebuilt for 4.19 with the HyperOS 202604 SELinux policy), `dtbo.img`, Linux 4.19 kernel source and `x1s` device configuration; Samsung Exynos 990 vendor HAL stack | LineageOS project and contributors; proprietary blobs remain under their own terms. |
+| `At30c/HyOS990` and `At30c/HyOS990-kernel`, commit `ff2d7bb687b948f8404b62bcdb786b9bf3176b21` / `f3dcfeec57aa66ad35cd3c661cd87fa2c8f1cef2` | 25 Linux 4.19 kernel patches applied and built (A/B slot selection, Hypsys netlink, Xiaomi thermal, KernelSU-Next legacy, millet frozen framework, HyperOS perf, kexec, diagnostics, touch and camera fixes), HyperOS-on-Exynos 990 SELinux/display rules and porting reference | GPL-3.0-or-later; kernel patches GPL-2.0; KernelSU-Next GPL-2.0. Credit: `At30c`. |
+| **ArtisanKRNL** — [`Android-Artisan/android_kernel_samsung_exynos990`](https://github.com/Android-Artisan/android_kernel_samsung_exynos990), branch `bpf111` | Linux 4.19.325 non-GKI kernel tree reference for Exynos 990 (`CONFIG_EROFS_FS`, xattr, security, LZ4 decode, BPF base) | Kernel source GPL-2.0; credit Android-Artisan. |
+| **ExtremeXT** — [`ExtremeXT/android_kernel_samsung_exynos990`](https://github.com/ExtremeXT/android_kernel_samsung_exynos990) and [`ExtremeXT/android_device_samsung_exynos990`](https://github.com/ExtremeXT/android_device_samsung_exynos990) | Exynos 990 kernel and TWRP device-tree upstream work for the S20 family | Upstream work; see the repositories for licence and credits. |
+| **MysticGSI** — [`MysticGSI/mysticgsi`](https://github.com/MysticGSI/mysticgsi) | Stock-firmware / GSI build tooling reference for image extraction and repacking | Apache-2.0; credit MysticGSI. |
+| [`camzzz67/originos7-s20`](https://github.com/camzzz67/originos7-s20), reference commit `70d0f0550b611b9d7389474c8889d0d423f4c6e6` | S20 `x1s` device facts, adapted TWRP installer, super builder, liblp reader and zip audit; factory base pack `base-v1.0.0` (ArtisanROM Aether 4.0.2 `vendor`/`odm`/`dtbo` pack); restore pack `restore-v1.0.0` | GPL-3.0-or-later for reused code, copyright camzzz (Matt). |
+| ArtisanROM Aether 4.0.2 | Factory Samsung `vendor`, `odm` and `dtbo` pack used in the `base-v1.0.0` reference release | Proprietary Samsung files, not redistributed in this repository. |
+| Tools | `payload-dumper-go` 2.1.0 (Apache-2.0); `lpmake`/`lpunpack` from `Rprop/aosp15_partition_tools` (AOSP android-15.0.0_r25, Apache-2.0); `erofs-utils` 1.7.1 / 1.8.1 (GPL-2.0); `secilc` / `libsepol` 3.12; `zstd`; Android Clang `r450784d` (AOSP) | Not stored in this repository. Full list: [`CREDITS.md`](../CREDITS.md), [`THIRD-PARTY.md`](../THIRD-PARTY.md). |
+
+### 2.2 What comes from which base
+
+- **Xiaomi OTA:** all HyperOS 4 system-side images (`system`, `system_ext`,
+  `product`, `mi_ext`), the HyperOS apps, framework, overlays and the Global
+  Google apps. Xiaomi's Qualcomm `odm` and `vendor` are not used on the
+  Exynos 990 S20.
+- **LineageOS 24.0 `x1s`:** the vendor hardware layer (rebuilt with the
+  HyperOS 202604 SELinux policy and HyOS990 display/property rules), `dtbo`,
+  the 4.19 kernel source with `x1s` configuration, and the Samsung camera,
+  audio, radio, fingerprint, graphics and sensors HALs already present in the
+  `x1s` vendor.
+- **`At30c/HyOS990`:** the 25 kernel patches, SELinux/display feature
+  property rules and HyperOS-on-Exynos 990 integration references. Its boot
+  statements are observations on `y2slte` (S20+); they are not `x1s`
+  measurements.
+- **ArtisanKRNL / ExtremeXT / MysticGSI:** upstream Exynos 990 kernel,
+  TWRP device-tree and stock-firmware/GSI tooling credits and references.
+  The boot image in this release is the LineageOS 24.0 `x1s` kernel source
+  with the 25 HyOS990 patches, repacked from the LineageOS 20261211 `x1s`
+  boot image.
+
+Licence and provenance details are in [`THIRD-PARTY.md`](../THIRD-PARTY.md)
+and [`docs/BASE-DECISION.md`](BASE-DECISION.md).
+
+## 3. What works according to the measurements
+
+The measurements below were made on the build machine against the built
+images, the OTA source and the installer scripts. They establish that the
+images are well-formed for the 4.19 kernel, that the settings/branding chain
+is present in the images, and that the zip is internally consistent. The
+physical phone checks are listed separately in section 3.2; they remain to
+be confirmed on the `x1s`.
+
+### 3.1 Established by static measurements
+
+| Area | Result | Evidence |
+|---|---|---|
+| EROFS images for the 4.19 kernel | `system`, `system_ext`, `product`, `mi_ext` rebuilt in legacy EROFS layout (compression layout 1 `lz4hc`, `-E legacy-compress`, `feature_incompat = 0x0`). Original rebuild checks: `fsck.erofs -d2` return code 0, extraction return code 0, 0 metadata/content/xattr differences against the OTA images; final settings changes are recorded in `docs/SETTINGS.md`. | `docs/IMAGES-REBUILD.md`, `docs/SETTINGS.md` |
+| Vendor image | `vendor.img` rebuilt in legacy EROFS layout from the LineageOS 24.0 `x1s` vendor: 1 357 inodes, 64 SELinux labels, uid/gid/mode/xattrs preserved, `fsck.erofs` return code 0. Six SELinux files changed; binary `precompiled_sepolicy` is version 30, compiled from the stock HyperOS 202604 CIL files and the vendor policy and rechecked to an identical SHA-256; the three platform hash files match the stock HyperOS 202604 hashes. | `docs/VENDOR-BUILD.md` |
+| Kernel and boot image | Linux `4.19.325-cip126-st10` built with Android Clang 14.0.6 from the LineageOS source with the 25 HyOS990 patches; `__arm64_sys_epoll_pwait2` present; `Image` SHA-256 `8580e5e3e56efbad95c79c3aa645e0cf3ff6f78df3dcf867c41f6472c718dd5d`. Boot image repacked with LZ4-legacy ramdisk; kernel and DTB preserved; first-stage fstab has `odm` at `/odm` and `mi_ext` at `/mnt/vendor/mi_ext`; header ID recomputed; size 46 051 328 bytes, below the 61 865 984-byte boot partition. | `docs/VENDOR-CHOICE.md`, `docs/SETTINGS.md`, `work/boot/proof-hyos990.txt` |
+| Settings and branding chain | About phone reads `ro.mi.os.version.incremental`; the key is `ro.mi.os.version.incremental=for x1s by tt:@flobrg59` in `mi_ext` `/etc/build.prop`; init loads `/mnt/vendor/mi_ext/etc/build.prop`; suffix keys are absent so the row shows the value without a suffix. Static RROs `HyperOS4FrameworkOverlay.apk` and `HyperOS4SettingsProviderOverlay.apk` are in `/product/overlay/`, priority 10000, signed, target `android` and `com.android.providers.settings`; the framework resource `0x010e0084` is the key read by `DisplayModeDirector`; the first-boot service and script are present in `product.img`; SELinux allow rules for the shell service were reviewed. | `docs/SETTINGS.md` |
+| Super image and zip | One raw `super.img` (9 382 658 048 bytes) with six readonly logical partitions in group `main`; table sizes verified with `lpdump`/`lp-read.py`; 54 525 952-byte margin below the 9 437 184 000-byte `super` partition; zip audit PASS with 29 checks. | `docs/SUPER-ASSEMBLY.md`, audit log `work/tmp/audit-new.log` |
+| Installer safety checks | Model check (SM-G980F / SM-G981B / `x1s`), `boot` and `dtbo` backup before writing, `super` partition size check, one-pass write of `super.img`, SHA-256 readback, `boot`/`dtbo` SHA-256 readback, and no write to `vbmeta`, `metadata`, `userdata`, bootloader, recovery, modem or EFS. | `assets/update-binary`, `assets/install-logical.sh`, `assets/check-super.sh` |
+| Google apps | `Phonesky.apk`, `GmsCore` and GoogleServicesFramework are in the images with their permission files; `product/etc/build.prop` carries `ro.com.google.gmsversion=17_202608`. No package was removed. | `docs/SETTINGS.md` |
+
+### 3.2 Remaining to confirm on the phone
+
+The following items are the confirmation plan for the physical `x1s`:
+
+- First boot completion, first-stage mount of `/odm` and
+  `/mnt/vendor/mi_ext`, SELinux policy load, setup wizard and launcher.
+- Settings > About phone shows `for x1s by tt:@flobrg59` with no suffix;
+  overlay acceptance (`cmd overlay list`), 120 Hz display modes, window blur,
+  animation scale 0.85 and the first-boot service behaviour.
+- Hardware and radio behaviour on `x1s`: display and touch, Wi-Fi, Bluetooth,
+  calls/SMS/mobile data, VoLTE/VoWiFi, audio (speaker, earpiece,
+  microphone), front and rear cameras, fingerprint, GPS, NFC, sensors,
+  vibration, USB/charging, hotspot, `/data` encryption and reboot stability.
+- Google services: Play Store, account sign-in, Play Protect/certification,
+  Play Integrity and Widevine/DRM.
+- Reference context from `At30c/HyOS990` on `y2slte` (S20+): the author
+  reports boot, setup, launcher, encryption, 120 Hz, fingerprint, Wi-Fi,
+  calls, audio, camera, GPS, data and hotspot, with reported limitations
+  around Play Integrity (Widevine L3), VoLTE/VoWiFi/video calls, parts of the
+  Xiaomi camera app, eSIM data and Android Auto. These are observations on a
+  different model and remain to be confirmed on `x1s`.
+
+The installer-visible items (zip content, sizes, hashes, audit) are checked
+by `bash tools/audit-zip.sh work/HyperOS4-S20.zip`. The audit must return
+PASS before any upload.
+
+### 3.3 Integration choices
+
+The LineageOS 24.0 `x1s` vendor HALs are kept for camera (Samsung camera
+provider), audio (HIDL 7.1 / effect 7.0), graphics (gralloc4 + HWC3 /
+Composer3) and fingerprint, radio and sensors. The HyOS990 MIVI camera
+adapter, AIDL graphics V2/legacy gralloc path and HIDL 6.0 audio module were
+not applied because their required `x1s` blobs/configurations are absent;
+details and reasons are in [`docs/VENDOR-BUILD.md`](VENDOR-BUILD.md).
+
+## 4. Contents of the zip
+
+The zip has nine entries. `super.img`, `boot.img` and `dtbo.img` are stored
+uncompressed; the text and shell files are deflated.
 
 | Entry | Size (bytes) | Role |
 |---|---:|---|
 | `super.img` | 9 382 658 048 | One raw super image with six logical partitions |
-| `boot.img` | 46 051 328 | Copy of `work/out/boot-hyos990-x1s.img` (first-stage `odm` and `mi_ext` fstab entries) |
-| `dtbo.img` | 8 388 608 | Copy of the LineageOS 24.0 `x1s` `dtbo.img` |
-| `images.sha256` | 257 | Digests and sizes of `super.img`, `boot.img`, `dtbo.img` |
-| `check-super.sh` | 1 363 | Pre-write super partition size check (`EXPECTED=9382658048`) |
-| `install-logical.sh` | 8 300 | Writes `super.img` in one pass, then reads it back |
-| `FLASH-INFO.txt` | 1 933 | Human-readable summary of the flash |
+| `boot.img` | 46 051 328 | Copy of `work/out/boot-hyos990-x1s.img` (fstab with `odm` and `mi_ext`) |
+| `dtbo.img` | 8 388 608 | Copy of the LineageOS 24.0 `x1s` `dtbo.img` (2026-12-11) |
+| `images.sha256` | 257 | SHA-256, size and name of `super.img`, `boot.img`, `dtbo.img` |
+| `check-super.sh` | 1 363 | Pre-write size check of the phone's `super` partition (`EXPECTED=9382658048`) |
+| `install-logical.sh` | 8 300 | Writes `super.img` in one pass, reads it back; per-image fallback also supported |
+| `FLASH-INFO.txt` | 1 933 | Human-readable summary of the flash (regenerate for the final build) |
 | `META-INF/com/google/android/update-binary` | 6 799 | Shell installer, exact copy of `assets/update-binary` |
 | `META-INF/com/google/android/updater-script` | 276 | Stub with no `package_extract_file` for `super.img` |
 
-Image inputs and hashes:
+`images.sha256` uses `sha256  size  name`. `check-super.sh` is generated
+from `assets/check-super.sh` with the expected size substituted.
+`update-binary` and `install-logical.sh` come from `assets/`; the audit
+compares their hashes with the repository assets and refuses a mismatch.
+The `updater-script` is a comment-only stub; TWRP runs the shell
+`update-binary`.
 
-| Entry | Source | Size (bytes) | SHA-256 |
-|---|---|---:|---|
-| `super.img` | `work/out/super.img` | 9 382 658 048 | `e882c1cc7c629ed1d40595c9ed46f333e88d6557f73a90070d45b84cf85ad4a2` |
-| `boot.img` | `work/out/boot-hyos990-x1s.img` | 46 051 328 | `2f549088d391af0d954aef63cd1fc82a99fd6694bcbbbfadb0dd950dda298daa` |
-| `dtbo.img` | `work/los/dtbo.img` (LineageOS 24.0 `x1s`, 2026-12-11) | 8 388 608 | `a3c084c0d544939c6df306ea33d484498dcdc480bce5539df9b05192bfb6a2bf` |
-| `product.img` (inside `super.img`) | `work/out/product.img` | 3 873 406 976 | `f0fab67bca7fcfe27a9487dff027ace35392ae247842eb28bffe0ba64a2f407c` |
-| `mi_ext.img` (inside `super.img`) | `work/out/mi_ext.img` | 1 202 462 720 | `f40d7e0e344ee671eaccddb427abe79d6f38285af3cfeb9c7fd6a4ec8891775b` |
+### 4.1 Table inside `super.img`
 
-`images.sha256` uses the format `sha256  size  name` and has one line for
-each of the three images. `check-super.sh` is generated from
-`assets/check-super.sh` with `EXPECTED_BYTES` replaced by 9 382 658 048.
-
-The installer in `META-INF` is copied from this repository's
-`assets/update-binary`, never from another pack. The audit compares its
-SHA-256 with `assets/update-binary` and refuses a mismatch. The
-`updater-script` is a comment-only stub; it has no `package_extract_file` for
-`super.img`.
-
-### Table inside `super.img`
-
-The super image has one group `main`, alignment 1 MiB, and six readonly
-logical partitions:
+One group `main`, alignment 1 MiB, six readonly logical partitions:
 
 | Partition | Table size (bytes) | Start sector |
 |---|---:|---:|
@@ -82,145 +188,282 @@ logical partitions:
 | `odm` | 1 048 576 | 13 256 704 |
 
 The partitions use 6 787 432 448 bytes (6 473 MiB) of the 9 432 989 696-byte
-group. The group keeps 2 645 557 248 bytes (2 523 MiB) free, and `super.img`
-keeps a 54 525 952-byte (52 MiB) margin below the 9 437 184 000-byte device
-partition. See `docs/SUPER-ASSEMBLY.md` for the full `lpdump` and verification
-record.
+group, leaving 2 645 557 248 bytes (2 523 MiB) free. `super.img` keeps a
+54 525 952-byte (52 MiB) margin below the 9 437 184 000-byte device
+partition. These numbers are candidate-build values and must be checked
+again against the final zip.
 
-## 3. What the installer does and writes
+## 5. Sizes and fingerprints — update before publication
 
-`update-binary` runs in this order:
+> **Candidate build — update every value in this section after the
+> `fixes/refusals` merge and final rebuild.** The current candidate zip does
+> not contain the BPF refusal fix. Replace these values here, in
+> [`docs/INSTALL.md`](INSTALL.md), in [`docs/SETTINGS.md`](SETTINGS.md), in
+> `FLASH-INFO.txt`, in `images.sha256`, and in the final upload record. Do
+> not publish with these candidate values.
 
-1. Checks the phone model: SM-G980F or SM-G981B, or device `x1s`; another
-   model stops with code 3.
-2. Finds the zip (`ZIPFILE` or one of `/tmp/*.zip`, `/sdcard/*.zip`,
-   `/external_sd/*.zip` with `super.img`) and checks that `unzip`, `dd` and
-   `sha256sum` exist.
-3. Backs up `boot` and `dtbo` to `/sdcard/HyperOS4-backup/boot.img` and
-   `/sdcard/HyperOS4-backup/dtbo.img`. Failure stops with code 39 before any
-   partition write.
-4. Runs `check-super.sh`: it reads the real size of `/dev/block/by-name/super`
-   and refuses when the partition is smaller than 9 382 658 048 bytes or its
-   size cannot be read. The shell script is read into a variable and run with
-   `sh -c`; no entry is decompressed into `/tmp`.
-5. Runs `install-logical.sh` with the zip path exported. In this zip the super
-   route is used: check that `/dev/block/by-name/super` exists and is a block
-   device, read its size, check `super.img` is not bigger than the partition,
-   read the expected SHA-256 from `images.sha256`, write `super.img` once with
-   `dd bs=4194304 conv=fsync,notrunc`, then read the first 9 382 658 048 bytes
-   back and compare SHA-256.
-6. Writes `boot.img` to `/dev/block/by-name/boot` and `dtbo.img` to
-   `/dev/block/by-name/dtbo`, then reads each back by SHA-256 against
-   `images.sha256`.
+Candidate zip (15 December 2026, before the BPF fix):
 
-It writes only these three targets:
+| Item | Value — to update after final rebuild |
+|---|---:|
+| Path | `work/HyperOS4-S20.zip` |
+| Size | 9 437 106 597 bytes |
+| SHA-256 | `1f46330e07387d35a8e26d3934dd4586b39e7fd4b410bedd9bd7cc7c25e547d1` |
+| MD5 | `6312b09a57187a939945e5efd564cdf7` |
+| Audit | PASS, 29 checks, 0 blocking problems |
+| Audit command | `bash tools/audit-zip.sh work/HyperOS4-S20.zip` |
+| `FLASH-INFO.txt` wording | Candidate file contains old phone-status wording; regenerate for the final zip |
 
-| Target | Image | Bytes written |
+Candidate images:
+
+| Entry | Source | Size (bytes) — to update | SHA-256 — to update |
+|---|---|---:|---|
+| `super.img` | `work/out/super.img` | 9 382 658 048 | `e882c1cc7c629ed1d40595c9ed46f333e88d6557f73a90070d45b84cf85ad4a2` |
+| `boot.img` | `work/out/boot-hyos990-x1s.img` | 46 051 328 | `2f549088d391af0d954aef63cd1fc82a99fd6694bcbbbfadb0dd950dda298daa` |
+| `dtbo.img` | `work/los/dtbo.img` (LineageOS 24.0 `x1s`, 2026-12-11) | 8 388 608 | `a3c084c0d544939c6df306ea33d484498dcdc480bce5539df9b05192bfb6a2bf` |
+| `product.img` (inside `super.img`) | `work/out/product.img` | 3 873 406 976 | `f0fab67bca7fcfe27a9487dff027ace35392ae247842eb28bffe0ba64a2f407c` |
+| `mi_ext.img` (inside `super.img`) | `work/out/mi_ext.img` | 1 202 462 720 | `f40d7e0e344ee671eaccddb427abe79d6f38285af3cfeb9c7fd6a4ec8891775b` |
+| `system.img` (inside `super.img`) | `work/out/system.img` | 740 294 656 | `a62757a16446f3849f41185ec0d3d874fc6d587215435d015393e6a25a509fcd` |
+| `system_ext.img` (inside `super.img`) | `work/out/system_ext.img` | 720 371 712 | `6cd8b0a130c920c849b021cacce7cfe2bf0df0692ed459ff51e23ec45c50502f` |
+| `vendor.img` (inside `super.img`) | `work/out/vendor.img` | 249 561 088 | `d32c3bcdd2decf3a8f4dc1f24f18fb5ae13d9cb979a048fd0022a1d1939a78cd` |
+| `odm.img` (inside `super.img`) | `work/out/odm.img` | 1 048 576 | `6b97896e6a9f6906317f05ec6a4ea0bc5ffd495da1006f9291a68db623bc3a9b` |
+
+The logical sizes in the `super` table are 1 MiB-aligned and can be larger
+than the source image files. After the final rebuild, verify the table and
+every hash with the commands in
+[`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md).
+
+## 6. Install in TWRP
+
+For the full step-by-step guide, including the bootloop path and error
+codes, see [`docs/INSTALL.md`](INSTALL.md). Summary:
+
+1. Verify the zip on a computer against the final size and SHA-256 published
+   on this page after the rebuild.
+2. Boot the S20 (`x1s`) into TWRP. The installer needs `unzip`, `dd`,
+   `sha256sum` and `blockdev` (or the equivalent block-size sysfs entry)
+   available in TWRP.
+3. Put the zip on a microSD card when possible. Keep a copy of the zip and
+   of the backups off the phone.
+4. If you come from another ROM or need a clean start, run **Wipe > Format
+   Data** in TWRP before flashing. Format Data erases `/sdcard`, including
+   the installer backup folder; copy the zip again after formatting or keep
+   it on the microSD card.
+5. Go to **Install**, select `HyperOS4-S20.zip` and confirm. Do not interrupt
+   the flash or disconnect the phone; the super write and readback take time.
+6. Success ends with `done: super, boot and dtbo are written and read back`
+   and exit code 0. The installer has already backed up `boot` and `dtbo` to
+   `/sdcard/HyperOS4-backup/` before the first write.
+7. Reboot to **System**. The first boot can take several minutes; keep the
+   phone on the charger and wait before treating a long first start as a
+   failure.
+
+Written by the installer:
+
+| Target | Image | Bytes written (candidate) |
 |---|---|---:|
 | `/dev/block/by-name/super` | `super.img` | 9 382 658 048 |
 | `/dev/block/by-name/boot` | `boot.img` | 46 051 328 |
 | `/dev/block/by-name/dtbo` | `dtbo.img` | 8 388 608 |
 
-It does **not** write `vbmeta`, `metadata`, `userdata`, `bootloader`,
-`recovery`, `modem`, `EFS` or any other partition. It does not format or wipe
-data, does not run `lpmake`, and does not create or change a partition table
-outside the one embedded in `super.img`. The logs are
-`/tmp/hyperos4-update-binary.log` and `/tmp/hyperos4-install-logical.log`.
+The installer does **not** write `vbmeta`, `metadata`, `userdata`,
+bootloader, recovery, modem, EFS or any other partition. It does not format
+or wipe data and does not run `lpmake` on the phone. Logs are written to
+`/tmp/hyperos4-update-binary.log` and
+`/tmp/hyperos4-install-logical.log`.
 
-## 4. Error codes
+## 7. If the phone bootloops at first start
 
-`check-super.sh` (run before `install-logical.sh`):
+A first boot can be long; format data and the first HyperOS start take time.
+Before declaring a bootloop, leave the phone on the charger for at least
+15 minutes. If it still restarts or stays on the boot animation:
 
-| Code | Meaning |
-|---:|---|
-| 0 | The real super partition is at least as large as `super.img` |
-| 10 | The super partition is smaller than the image |
-| 11 | No `/dev/block/by-name/super` on the phone |
-| 12 | The size of the super partition cannot be read |
+1. **Enter TWRP.** Hold **Volume Up + Power** until the phone restarts, then
+   keep holding the recovery combination until TWRP opens. The zip does not
+   write the recovery partition, so the existing TWRP remains available. If
+   TWRP is not reachable, use Download mode and Odin with the exact stock
+   firmware for this model (section 8.4).
+2. **Read the installer logs.** In TWRP, check that the install ended with
+   exit code 0 and `done: super, boot and dtbo are written and read back`.
+   Copy `/tmp/hyperos4-update-binary.log` and
+   `/tmp/hyperos4-install-logical.log` to a microSD card or pull them over
+   ADB before rebooting. In the TWRP terminal, `dmesg > /external_sd/dmesg.txt`
+   saves the kernel log. If the installer stopped with a non-zero code, use
+   the error-code table in section 8.
+3. **Format Data and retry.** If the clean flash was not already formatted,
+   run **Wipe > Format Data** and confirm. This erases `/sdcard`, including
+   `/sdcard/HyperOS4-backup` and any zip stored on internal storage. Keep
+   copies of the zip and backups on a microSD card or computer; copy the zip
+   back (or use the microSD copy) and flash it again in TWRP, then reboot to
+   System.
+4. **Roll back if it still loops.** Restore the original `boot.img` and
+   `dtbo.img` from `/sdcard/HyperOS4-backup/` with TWRP **Install > Install
+   Image** (select Boot for `boot.img`, Dtbo for `dtbo.img`; never swap
+   them). Those backups belong to the previous ROM, while `super` now holds
+   HyperOS; to boot another ROM again, restore `super` by flashing a full
+   previous ROM zip that replaces `super`, by using the `restore-v1.0.0`
+   pack followed by a ROM zip, or by flashing the matching Samsung stock
+   firmware with Odin (section 8).
+5. **Collect logs for diagnosis.** Keep `/sdcard/HyperOS4-backup/`, the two
+   installer logs, the TWRP `dmesg` file and the exact installer exit code.
+   They show whether the loop comes from the write/readback, the first-stage
+   mount, SELinux, the vendor HALs or the data partition.
 
-`update-binary` turns any refusal from `check-super.sh` into its own code 3.
+## 8. Recovery and restoration
 
-`update-binary` main codes:
+### 8.1 What the installer backs up
 
-| Code | Meaning |
-|---:|---|
-| 0 | All checks passed; `super`, `boot` and `dtbo` written and read back |
-| 3 | Wrong model, unreadable zip, missing tool or entry, or `check-super.sh` refusal |
-| 36 | `dd` failed while writing `boot.img` or `dtbo.img` |
-| 37 | `boot.img` or `dtbo.img` read-back SHA-256 differs from `images.sha256` |
-| 39 | Backup folder, `boot` backup or `dtbo` backup failed; nothing written |
-| 41 | `images.sha256` has no line for `boot.img` or `dtbo.img` |
+Before the first partition write, the installer saves:
 
-Codes 30 to 46 from `install-logical.sh` are passed through unchanged:
+- `/sdcard/HyperOS4-backup/boot.img`
+- `/sdcard/HyperOS4-backup/dtbo.img`
 
-| Code | Meaning |
-|---:|---|
-| 30 | A logical partition is missing from the super table (per-image route) |
-| 31 | A dm device exists but its `dm/name` is not the expected one (reserved) |
-| 32 | The resolved partition path is not a block device |
-| 33 | The size of a logical partition cannot be read |
-| 34 | A logical image is missing from the zip or empty (per-image route) |
-| 35 | A logical image is bigger than its partition |
-| 36 | `dd` failed while writing a logical partition |
-| 37 | Read-back SHA-256 differs from the build fingerprint |
-| 38 | Zeroing the tail of `vendor` or `odm` failed (per-image route) |
-| 39 | The `boot`/`dtbo` backup inside `install-logical.sh` failed |
-| 40 | `ZIPFILE` is not set or not readable |
-| 41 | `images.sha256` has no fingerprint for the image |
-| 42 | No `super` partition, or it is not a block device |
-| 43 | The size of `super` cannot be read |
-| 44 | `super.img` is bigger than the super partition |
-| 45 | The write of `super.img` failed |
-| 46 | The read-back SHA-256 of `super` differs from `images.sha256` |
+It does **not** back up `super` or `userdata`. Formatting data in TWRP
+erases `/sdcard`, including that backup folder and any zip kept there. Keep
+the zip and backups on a microSD card or computer.
 
-## 5. Recovery and restoration
+### 8.2 Restore `boot` or `dtbo`
 
-Before the first write, the installer saves the original `boot` and `dtbo` to
-`/sdcard/HyperOS4-backup/boot.img` and
-`/sdcard/HyperOS4-backup/dtbo.img`. It does **not** save a copy of the old
-`super`. Keep the stock firmware and, if wanted, your own TWRP backup of
-`super` before flashing.
+1. Boot TWRP.
+2. Choose **Install > Install Image**.
+3. Select `/sdcard/HyperOS4-backup/boot.img` and the **Boot** partition, or
+   `/sdcard/HyperOS4-backup/dtbo.img` and the **Dtbo** partition.
+4. Confirm the partition before swiping. Never flash `boot.img` to `dtbo` or
+   `dtbo.img` to `boot`.
 
-- To restore `boot` or `dtbo`: in TWRP use Install > Install Image and choose
-  `/sdcard/HyperOS4-backup/boot.img` or `dtbo.img` for the matching
-  partition. Do not choose the wrong partition.
-- To restore `super`: flash the matching stock Samsung firmware with Odin, or
-  restore your own `super` backup. Do not use firmware for another model or
-  bootloader revision.
-- If the install stops with code 3, 39 or 44 before the super write, no
-  partition was changed; only the backups exist. Fix the cause and retry.
-- If the install stops at code 36, 37 or 41 after the super write, `super` has
-  already been replaced. Restore `boot` and `dtbo` from the backup, then either
-  reflash the zip or restore `super` from your own backup or stock firmware.
-- If the install stops at code 45 or 46, the super write or its read-back
-  failed. Do not boot this state; restore `super` from stock firmware or your
-  own backup.
-- `userdata` is not touched by the installer. If you format data in TWRP, do
-  it knowingly: it erases `/sdcard`, including the backup folder and any zip
-  stored there. Keep a copy of the zip and the backups on a microSD card or a
-  computer.
+### 8.3 Restore `super` with the `restore-v1.0.0` pack
 
-After a successful install, the first boot may take several minutes. This
-build was not booted on a phone in this workspace, so no boot claim is made.
+The `restore-v1.0.0` release of
+[`camzzz67/originos7-s20`](https://github.com/camzzz67/originos7-s20/releases/tag/restore-v1.0.0)
+provides a small TWRP zip for the `x1s`:
 
-## 6. Rebuilding the zip
+| Item | Value |
+|---|---|
+| Asset | `OriginOS7-restore-super-x1s.zip` |
+| Size | 69 614 bytes |
+| SHA-256 | `a4bcd685942f4d1155508906adf1b1aa39d8ede9f18e3b4c0a2a9098fdff60c1` |
+| SHA-256 of `super.img` inside | 67 108 864 bytes; verify the asset SHA-256 before flashing |
+| What it writes | Only `/dev/block/by-name/super` |
 
-The zip was staged from the verified images and the repository assets, with
-fixed timestamps, stored images and deflated text files:
+Verify the asset SHA-256 before flashing. Some older notes at that tag quote
+an earlier 69 622-byte build; the attached release asset above (69 614
+bytes, SHA-256 `a4bcd685…`) is the one to verify and use.
 
+What the pack does:
+
+- Writes one `super.img` with a valid **empty** dynamic partition table for
+  the `x1s` (`system`, `system_ext`, `product`, `vendor`, `odm`; each logical
+  partition is a zero extent). It replaces the HyperOS table with a valid
+  empty table so a ROM zip can be installed again.
+- Does **not** write `boot`, `dtbo`, `vbmeta`, `recovery`, bootloader, modem
+  or EFS.
+- Does **not** restore the Samsung system and does **not** repair the GPT
+  partition table. After flashing the pack, the phone stays in TWRP with no
+  bootable Android system: flash another ROM zip or restore Samsung stock
+  firmware next.
+
+Steps:
+
+1. Boot TWRP.
+2. Choose **Install**, select `OriginOS7-restore-super-x1s.zip`, and confirm.
+3. Wait for the success message and verify the readback check in the
+   installer output.
+4. Flash a ROM zip that installs `super` (and `boot`/`dtbo`), or continue to
+   section 8.4 for a full return to Samsung stock via Odin.
+
+### 8.4 Full return to Samsung stock (Odin)
+
+`restore-v1.0.0` only resets the dynamic partition table; it is not a stock
+firmware pack. For a complete return to Samsung stock:
+
+1. Download the exact Samsung stock firmware for **SM-G980F** or
+   **SM-G981B** matching your model and CSC. Use the same or a newer
+   bootloader revision; never use firmware for another model or a lower
+   bootloader revision.
+2. Boot the phone into Download mode.
+3. In Odin, select **AP**, **BL**, **CP** and **CSC** (use `HOME_CSC` to keep
+   user data, or `CSC` to wipe data). Use the matching stock firmware and
+   flash only with the standard Odin options.
+4. Never enable **Nand Erase** or **Re-Partition**. Do not use firmware for
+   another model. Let Odin finish and the phone reboot; the first stock boot
+   can take several minutes.
+
+The stock Odin firmware restores the Samsung system, `super`, `boot`,
+`dtbo` and the other stock partitions. If partitions or the GPT are missing
+or damaged, Odin with the stock firmware is the recovery path; the
+`restore-v1.0.0` pack does not repair the GPT.
+
+### 8.5 Failure cases
+
+- **Stopped at code 3, 39 or 44 before the super write:** no partition was
+  replaced. The backup folder may exist; fix the cause and retry, or reboot
+  the previous system.
+- **Stopped at code 42 or 43 in the super route:** no `super` write occurred
+  (no partition or size unreadable); check TWRP and the phone model.
+- **Stopped at code 45 or 46:** the `super` write or its readback failed. Do
+  not boot that state; restore `super` from the `restore-v1.0.0` pack plus a
+  ROM zip, your own raw `super` backup, or Samsung stock firmware with Odin.
+- **Stopped at code 36, 37 or 41 after `super` was written:** check the
+  logs. In the super route, `install-logical.sh` writes `super` before
+  `update-binary` writes `boot` and `dtbo`; `super` may already be replaced.
+  Restore `boot`/`dtbo` from the backup and either flash the zip again or
+  restore `super` as above.
+- **Per-image route failures (codes 30–38):** those codes apply only if the
+  zip carries the six separate images instead of `super.img`. This release
+  uses the `super.img` route.
+
+## 9. Rebuild and publication
+
+The final zip is rebuilt only after `fixes/refusals` is merged into `main`.
+The complete gate is in
+[`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md).
+
+Expected publication commands, to run only with the final zip:
+
+```sh
+# 1. Verify the final zip.
+sha256sum work/HyperOS4-S20.zip
+md5sum work/HyperOS4-S20.zip
+bash tools/audit-zip.sh work/HyperOS4-S20.zip
+
+# 2. Upload to GoFile and write reports/release-url-hyperos4.txt.
+bash tools/publish/upload-gofile.sh work/HyperOS4-S20.zip
+
+# 2b. If GoFile refuses the 9.4 GB file on the global endpoint, try the
+#     regional upload servers (same checks and same output file).
+bash tools/publish/upload-gofile-alt.sh work/HyperOS4-S20.zip
+
+# 3. Check the written link (must be one HTTPS line).
+cat reports/release-url-hyperos4.txt
 ```
-cp assets/check-super.sh pkg/check-super.sh
-sed -i 's/EXPECTED_BYTES/9382658048/' pkg/check-super.sh
-cp assets/install-logical.sh pkg/install-logical.sh
-cp assets/update-binary pkg/META-INF/com/google/android/update-binary
-cp assets/updater-script pkg/META-INF/com/google/android/updater-script
-cp work/out/super.img pkg/super.img
-cp work/out/boot-hyos990-x1s.img pkg/boot.img
-cp work/los/dtbo.img pkg/dtbo.img
-```
 
-`images.sha256` is then written with `sha256  size  name` for the three
-images, `FLASH-INFO.txt` is copied into the package, all files get a fixed
-timestamp, and the archive is made with `zip -X` (images with `-0`, text files
-with `-9`). Finally run `bash tools/audit-zip.sh work/HyperOS4-S20.zip` and
-publish nothing unless the audit returns PASS.
+`upload-gofile.sh` checks HTTP 200 from the upload, JSON status `ok`,
+returned size = local size, returned MD5 = local MD5 when present, and HTTP
+200 on the download page. On any failure it exits non-zero and does not
+write `reports/release-url-hyperos4.txt`. It never creates a release and
+never announces a link.
+
+Do not commit `work/HyperOS4-S20.zip` to git. After the final upload, update
+this page with the final sizes, hashes and verified link, then publish the
+release page only when the owner approves.
+
+## 10. Documentation map
+
+- Installation, bootloop recovery and error codes:
+  [`docs/INSTALL.md`](INSTALL.md)
+- Pre-publication gate: [`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md)
+- Settings, branding, overlays and boot fstab proofs:
+  [`docs/SETTINGS.md`](SETTINGS.md)
+- EROFS image rebuilds: [`docs/IMAGES-REBUILD.md`](IMAGES-REBUILD.md)
+- Vendor build and SELinux policy: [`docs/VENDOR-BUILD.md`](VENDOR-BUILD.md)
+- Kernel and vendor choice: [`docs/VENDOR-CHOICE.md`](VENDOR-CHOICE.md)
+- Base decision: [`docs/BASE-DECISION.md`](BASE-DECISION.md)
+- Device facts: [`docs/DEVICE.md`](DEVICE.md)
+- Super image assembly: [`docs/SUPER-ASSEMBLY.md`](SUPER-ASSEMBLY.md)
+- Sources and OTA measurements: [`docs/SOURCES.md`](SOURCES.md)
+- Credits and licences: [`CREDITS.md`](../CREDITS.md),
+  [`THIRD-PARTY.md`](../THIRD-PARTY.md)
+
+---
+
+HyperOS 4 for Galaxy S20 (`x1s`, SM-G980F / SM-G981B) — **for x1s by tt:@flobrg59**.
