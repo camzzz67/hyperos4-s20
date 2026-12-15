@@ -291,7 +291,7 @@ Sources are in `work/tmp/overlays/`; the APKs are in `product.img` at
 
 | Item | `HyperOS4FrameworkOverlay.apk` | `HyperOS4SettingsProviderOverlay.apk` |
 |---|---|---|
-| Manifest | `work/tmp/overlays/framework/AndroidManifest.xml` | `work/tmp/overlays/framework/AndroidManifest.xml` |
+| Manifest | `work/tmp/overlays/framework/AndroidManifest.xml` | `work/tmp/overlays/settings/AndroidManifest.xml` |
 | Package | `com.hyperos4.framework.overlay` (line 3) | `com.hyperos4.settings.overlay` (line 3) |
 | Target package | `android` (line 7) | `com.android.providers.settings` (line 7) |
 | Flags | `isStatic="true"`, `priority="10000"` (lines 8-9), `hasCode="false"` (line 10) | same (lines 8-10) |
