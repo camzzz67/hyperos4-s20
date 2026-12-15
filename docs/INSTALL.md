@@ -144,7 +144,7 @@ Restore `boot` or `dtbo`:
 1. Boot TWRP.
 2. Use Install > Install Image.
 3. Choose `/sdcard/HyperOS4-backup/boot.img` and select the Boot partition,
-   or `/sdcard/HyperOS4-backup/dtbo.img` and select the Dtbo partition.
+   or choose `/sdcard/HyperOS4-backup/dtbo.img` and select the Dtbo partition.
 4. Confirm the target partition before swiping. Do not flash a boot image to
    dtbo or the reverse.
 
