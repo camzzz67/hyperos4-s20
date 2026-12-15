@@ -288,7 +288,7 @@ for i in "${!R_PKG[@]}"; do
     if ! mkdir -p -- "$dst_dir" 2>/dev/null; then
         IO_ERROR=1; add_row_error "$i" "cannot create destination directory: $dst_dir"; break
     fi
-    tmp_path="$(mkemtemp "$dst_dir/.stage.XXXXXX" 2>/dev/null)"
+    tmp_path="$(mktemp "$dst_dir/.stage.XXXXXX" 2>/dev/null)"
     if [ -z "$tmp_path" ]; then
         IO_ERROR=1; add_row_error "$i" "cannot create temporary file in $dst_dir"; break
     fi
