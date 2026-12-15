@@ -10,5 +10,6 @@
 | `lpmake`, `lpunpack` | [Rprop/aosp15_partition_tools](https://github.com/Rprop/aosp15_partition_tools) (AOSP android-15.0.0_r25) |
 | `mkfs.erofs`, `fsck.erofs`, `dump.erofs` | erofs-utils 1.7.1 |
 | Earlier HyperOS port notes for the S20 Exynos series | [Android-Artisan/HyperOS-S20x](https://github.com/Android-Artisan/HyperOS-S20x) (context only; no file reused) |
+| HyperOS 4 on Exynos 990 base work (LineageOS 24.0 vendor and kernel, kernel patches, SELinux 30.0, VNDK 30, graphics, camera, audio) | [At30c/HyOS990](https://github.com/At30c/HyOS990) and `At30c/HyOS990-kernel`, GPL-3.0-or-later (kernel patches GPL-2.0); credit `At30c`; see [`docs/BASE-DECISION.md`](docs/BASE-DECISION.md) |
 
 Author of this port: Matt (camzzz), TikTok `@flobrg59`.
