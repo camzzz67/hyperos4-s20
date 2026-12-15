@@ -82,7 +82,44 @@ The vendor inputs change from factory Samsung `vendor`/`odm` to LineageOS
 
 No file from HyOS990 was downloaded or copied for this decision page.
 
-## 5. Open questions
+## 5. China base candidate (branch `base/china`, 15 December 2026)
+
+On the branch `base/china`, the candidate Xiaomi base is the China stable
+build `OS4.0.8.0.XPCCNXM` for `pudding` (Android 17, SDK 37, build
+`CP2A.260605.016`, security patch 2026-11-01) in place of `pudding_global`
+`OS4.0.1.0.XPCMIXM`. The source manifest (name, size, SHA-256, URL) and the
+measurements are in [`BASE-CHINA-MANIFEST.md`](BASE-CHINA-MANIFEST.md).
+
+The LineageOS 24.0 `x1s` vendor and kernel path stays the same. The China base
+keeps the same 59 partition names, the same Android/SDK level and the same
+EROFS 4.19 obstacle (layouts 3 and `feature_incompat 0x1`) and SELinux/VNDK
+gaps (no `30.0.cil`, no VNDK 30). Its four dynamic images fit `super` with
+1 838 MiB free with the Samsung `vendor` and `odm`, 249 MiB more margin than
+the Global base, because `mi_ext` is 1.04 GB smaller. No new boot-stage
+blocker was identified in the files. The first real rebuild must recheck the
+first-boot setup flow (China has `Provision` only, no `SetupWizard`), the
+32-bit ABI list added in `system`, and the Chinese services; no boot was
+tested on a phone.
+
+The China base brings the Xiaomi China apps and services (Xiaomi App Store
+`MIUISuperMarket`, Mi Account, Mi Cloud, Mi Browser, XiaoAi voice, Smart
+Home) and three Chinese keyboards (Sogou, Baidu, iFlytek). It removes the
+Play Store (`Phonesky`), Chrome, Search, YouTube, Maps, Gmail, Photos,
+Drive, Google TTS/IME and the Global `SetupWizard`; GMS core
+(`AndroidPlatformServices.apk`), Google Services Framework and
+`WebViewGoogle64` are present with the same sizes as in the Global base, but
+Play Store, the missing Google apps and the Global Google permissions must
+still be added, to the same target as the Global base. The default locale is
+`zh-CN` instead of `en-GB`. The China build is newer and updates more often.
+
+The port patch for the Settings OS version
+(`ro.mi.os.version.incremental=for x1s by tt:@flobrg59` in
+`mi_ext/etc/build.prop`) must be re-applied when the images are rebuilt from
+this base. This branch does not replace the final images or
+`work/HyperOS4-S20.zip`; they remain built from the Global
+`OS4.0.1.0.XPCMIXM` base.
+
+## 6. Open questions
 
 1. Availability and exact provenance of the LineageOS 24.0 `x1s` vendor and
    kernel artifacts.
