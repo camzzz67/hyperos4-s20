@@ -118,7 +118,9 @@ OUT=$PWD/work/out WORK=$PWD/work/tmp/superwork REPORT=$PWD/work/tmp/super-report
 
 The script also checks the liblp geometry magic at offset 4096, checks that
 the image is raw and not Android sparse, runs `lpdumps`, and checks the table
-with `tools/super/lp-read.py`. Its report is in `work/tmp/super-report.md`.
+with `tools/super/lp-read.py`. In this build the script wrote its report to
+`work/tmp/super-report.md`; that temporary report was deleted after
+verification.
 
 ## 4. Table obtained (`lpdump`)
 
