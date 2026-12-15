@@ -22,10 +22,10 @@ workspace.
 | Google apps and Play Store | Kept from the base, no package removed | `product` and `system_ext` |
 | Root | Separate; no root patch in the zip | `boot-hyos990-x1s.img` (4.19, non-GKI) |
 
-No property key was wrong, so the property key and its value were not
-changed in this step. The only image change in this step is the boot ramdisk
-fstab; `product.img` and `mi_ext.img` are unchanged from the previous build
-and `super.img` was rebuilt byte-identically.
+No property key was wrong, so the branding property and its value were not
+changed. The final images include these settings/branding changes together
+with the fixes in `docs/FIXES.md` (BPF APEX, HALs, Wi-Fi overlay, kernel and
+ramdisk fstab).
 
 ## 2. OS version in Settings > About phone
 
@@ -145,7 +145,7 @@ odm        /odm            erofs    ro            wait,logical,first_stage_mount
 mi_ext     /mnt/vendor/mi_ext erofs ro          wait,logical,first_stage_mount,nofail
 ```
 
-The diff is recorded in `work/boot/proof-hyos990.txt` lines 7-10. Only
+The diff is recorded in `docs/FIXES.md` section 7 and was rechecked from the final boot image. Only
 `system/etc/fstab.exynos990` among the 16 ramdisk cpio entries changed, and
 the kernel, second stage, recovery_dtbo and dtb sections are byte-identical
 to the previous 4.19 boot image. This mount fix is required for the
@@ -182,11 +182,11 @@ New boot image fingerprint:
 |---|---|
 | Image | `work/out/boot-hyos990-x1s.img` |
 | Size | 46 051 328 bytes |
-| SHA-256 | `2f549088d391af0d954aef63cd1fc82a99fd6694bcbbbfadb0dd950dda298daa` |
+| SHA-256 | `f8e23cd9e0f8e5cfe6705965f888321f604a25539197a8b40c6fc4163396ba56` |
 | Previous boot | 45 688 832 bytes, SHA-256 `a0dc569af2a6fbc15a806b4652c76c07f4e96af19c3d114ffcc5c8c9bb3f3213` |
 | Ramdisk | LZ4 legacy, 2 195 608 bytes (was 1 834 424 bytes) |
-| Header ID | `7c1426d5307086ccc56e37b021e44b539f9107ed` |
-| Kernel / dtb | byte-identical to `work/out/Image` / previous boot |
+| Header ID | `6cc5d706665724633c51d212f3f83dd916d471bc000000000000000000000000` |
+| Kernel / dtb | kernel `work/out/Image` (`126f1526cdd48e8f6ccf54cfabc9f1cf12ec78ac3f62ea55dfd1f727f4355d08`, 43 507 728 bytes); dtb byte-identical to previous boot |
 
 ## 3. Animation scale defaults and first-boot service
 
@@ -201,7 +201,7 @@ The window and transition animation scale defaults are set by the static RRO
 | Type | Static RRO, `priority="10000"`, `hasCode="false"` |
 | `def_window_animation_scale` | `85%` in source (`fractions.xml:3`), compiled `0.850000%` |
 | `def_window_transition_scale` | `85%` in source (`fractions.xml:4`), compiled `0.850000%` |
-| APK | `/product/overlay/HyperOS4SettingsProviderOverlay.apk`, SHA-256 `9349c6...` |
+| APK | `/product/overlay/HyperOS4SettingsProviderOverlay.apk`, SHA-256 `df7855a22d60c173064ae269f6b98d4d40aec4753233d1d4bdeac9a9993b2b61` |
 
 `SettingsProvider` reads these resource defaults in
 `DatabaseHelper.loadDefaultAnimationSettings`
@@ -291,18 +291,19 @@ Sources are in `work/tmp/overlays/`; the APKs are in `product.img` at
 
 | Item | `HyperOS4FrameworkOverlay.apk` | `HyperOS4SettingsProviderOverlay.apk` |
 |---|---|---|
-| Manifest | `work/tmp/overlays/framework/AndroidManifest.xml` | `work/tmp/overlays/settings/AndroidManifest.xml` |
+| Manifest | `work/tmp/overlays/framework/AndroidManifest.xml` | `work/tmp/overlays/framework/AndroidManifest.xml` |
 | Package | `com.hyperos4.framework.overlay` (line 3) | `com.hyperos4.settings.overlay` (line 3) |
 | Target package | `android` (line 7) | `com.android.providers.settings` (line 7) |
 | Flags | `isStatic="true"`, `priority="10000"` (lines 8-9), `hasCode="false"` (line 10) | same (lines 8-10) |
 | Resources | `config_defaultPeakRefreshRate=120`, `config_defaultRefreshRate=60` (`res/values/integers.xml:3-4`) | `def_window_animation_scale=85%`, `def_window_transition_scale=85%` (`res/values/fractions.xml:3-4`) |
 | Compiled resource | `integer/config_defaultPeakRefreshRate=120` | `fraction/def_window_animation_scale=0.850000%`, `fraction/def_window_transition_scale=0.850000%` |
-| Signature | APK Signature Scheme v3, 1 signer `CN=HyperOS4 x1s overlay, O=HyperOS4-x1s, C=FR`; cert SHA-256 `bfd66c2544b04c722e17a5785099262e9ca8e33f1d484d463551c2330878ed3a` | same signer/certificate |
-| APK SHA-256 | `a8c842...` (`work/tmp/product_tree/overlay/HyperOS4FrameworkOverlay.apk`) | `9349c6...` |
+| Signature | APK Signature Scheme v2+v3, AOSP platform test key; cert SHA-256 `c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8` | same signer/certificate |
+| APK SHA-256 | `bf07b292d42c05a0d842eb1d1cc9c2e413d8123530b988bb544960f632a85958` | `df7855a22d60c173064ae269f6b98d4d40aec4753233d1d4bdeac9a9993b2b61` |
 
 The targets `framework-res.apk` and `SettingsProvider.apk` are signed with
 the stock Xiaomi v3 certificate `CN=MIUI`, cert SHA-256
-`c9009d01...`; our overlay certificate differs from the target certificate.
+`c9009d01...`; our overlay uses the AOSP platform test certificate, which
+differs from the target certificate.
 `aapt2 dump overlayable` returns 0 overlayable entries for both targets and
 both overlays, so the targets define no `<overlayable>` policy.
 `IdmapManager.calculateFulfilledPolicies`
@@ -375,31 +376,28 @@ The zip does not contain Magisk, KernelSU, APatch or another root patch.
 
 ## 6. Rebuilt images, super image, zip and audit
 
-Only the boot ramdisk changed in this step. `product.img` and `mi_ext.img`
-already contained the files above from the previous build and were not
-modified. `super.img` was rebuilt from the six images and came out
-byte-identical.
+The settings/branding changes were later folded into the final images
+together with the fixes in `docs/FIXES.md`. The final artifacts are:
 
 | Item | Size (bytes) | SHA-256 |
 |---|---:|---|
-| `work/out/boot-hyos990-x1s.img` | 46 051 328 | `2f549088d391af0d954aef63cd1fc82a99fd6694bcbbbfadb0dd950dda298daa` |
-| `work/out/mi_ext.img` | 1 202 462 720 | `f40d7e0e344ee671eaccddb427abe79d6f38285af3cfeb9c7fd6a4ec8891775b` |
-| `work/out/product.img` | 3 873 406 976 | `f0fab67bca7fcfe27a9487dff027ace35392ae247842eb28bffe0ba64a2f407c` |
-| `work/out/system.img` | 740 294 656 | `a62757a16446f3849f41185ec0d3d874fc6d587215435d015393e6a25a509fcd` |
-| `work/out/system_ext.img` | 720 371 712 | `6cd8b0a130c920c849b021cacce7cfe2bf0df0692ed459ff51e23ec45c50502f` |
-| `work/out/vendor.img` | 249 561 088 | `d32c3bcdd2decf3a8f4dc1f24f18fb5ae13d9cb979a048fd0022a1d1939a78cd` |
-| `work/out/odm.img` | 1 048 576 | `6b97896e6a9f6906317f05ec6a4ea0bc5ffd495da1006f9291a68db623bc3a9b` |
-| `work/out/super.img` | 9 382 658 048 | `e882c1cc7c629ed1d40595c9ed46f333e88d6557f73a90070d45b84cf85ad4a2` |
-| `work/HyperOS4-S20.zip` | 9 437 106 597 | `1f46330e07387d35a8e26d3934dd4586b39e7fd4b410bedd9bd7cc7c25e547d1` |
+| `work/out/boot-hyos990-x1s.img` | 46 051 328 | `f8e23cd9e0f8e5cfe6705965f888321f604a25539197a8b40c6fc4163396ba56` |
+| `work/out/mi_ext.img` | 1 202 286 592 | `8f5247c48e084a9dbc72c8197a60ca09fb0ac6cd104df13dd876c9a8e768c656` |
+| `work/out/product.img` | 3 873 394 688 | `3a04ea4b77e2e5ce3d85a53988340d6e1a5661e3b955774a6c58b701a2d1a418` |
+| `work/out/system.img` | 744 517 632 | `b4e339346e8aa65d51fe268532207180e298ef2cabb9a5b6374a95de1d3b1698` |
+| `work/out/system_ext.img` | 719 745 024 | `b5c6a7c5a82207402740f194d23f85f80b2c9b67ecae0ecc5c091e86dbf7d8f0` |
+| `work/out/vendor.img` | 249 774 080 | `1a2a9a8e9056394da5053208689ef4fc7a5af1094934f74d269a962d44f1aee5` |
+| `work/out/odm.img` | 8 192 | `6b97896e6a9f6906317f05ec6a4ea0bc5ffd495da1006f9291a68db623bc3a9b` |
+| `work/out/super.img` | 9 382 658 048 | `2c7e72af5a5272cebc3c85b3b38c15caf86fbb947d694a79c6c5b44e057eca1e` |
+| `work/HyperOS4-S20.zip` | 9 437 106 850 | `f243579f02cd2c12c6553fd591c7c8f1ba76ad408a2956343d7b511763a046b6` |
 
-Zip MD5: `6312b09a57187a939945e5efd564cdf7`. The zip has 9 entries;
+Zip MD5: `e833e6a03043ef5b538d30d569a87ab0`. The zip has 9 entries;
 `boot.img` is 46 051 328 bytes, `images.sha256` lists boot
-`2f549088... 46051328`, `check-super.sh` keeps `EXPECTED=9382658048` and
-`FLASH-INFO.txt` shows boot size 46051328. The logical table in `super.img`
-is unchanged: `product` is 3 873 439 744 bytes and `mi_ext` is
-1 202 716 672 bytes after rounding up to 1 MiB; the group has 2 645 557 248
-bytes free and `super.img` keeps a 54 525 952-byte margin below the
-9 437 184 000-byte device partition.
+`f8e23cd9... 46051328`, `check-super.sh` keeps `EXPECTED=9382658048` and
+`FLASH-INFO.txt` shows boot size 46051328. The logical table in `super.img`:
+`product` is 3 873 439 744 bytes and `mi_ext` is 1 202 716 672 bytes after
+rounding up to 1 MiB; the group has 2 641 362 944 bytes free and `super.img`
+keeps a 54 525 952-byte margin below the 9 437 184 000-byte device partition.
 
 `super.img` was rebuilt with:
 
@@ -410,10 +408,9 @@ PARTS='system system_ext product mi_ext vendor odm' bash tools/super/make-super.
 ```
 
 `bash tools/audit-zip.sh work/HyperOS4-S20.zip` returned
-`AUDIT: PASS - 29 check(s) passed, 0 blocking problem(s)` (exit 0; log in
-`work/tmp/audit-new.log`). Free disk space after rebuilding and removing
-temporary staging was 25 GiB (`df -BG .`: 35G used, 25G available on 59G).
-No release was published, nothing was flashed and no phone was used.
+`AUDIT: PASS - 29 check(s) passed, 0 blocking problem(s)` (exit 0; see
+`docs/FIXES.md` section 8 for the final independent verification). No
+release was published, nothing was flashed and no phone was used.
 
 ## 7. Check on the phone
 
