@@ -12,16 +12,18 @@ This build includes the settings and branding changes: the OS version string
 in Settings > About phone, default animation scales of 0.85, 120 Hz, and native
 blur. See `docs/SETTINGS.md` for the property, the overlays, the first-boot
 script and the verification commands. The images `product.img` and
-`mi_ext.img` were rebuilt for these changes.
+`mi_ext.img` contain these changes; the final step also rebuilt
+`boot-hyos990-x1s.img` to mount `odm` and `mi_ext` in the first-stage fstab,
+then rebuilt `super.img` (byte-identical) and the zip.
 
 ## 1. Identity of the zip
 
 | Item | Value |
 |---|---:|
 | Path | `work/HyperOS4-S20.zip` |
-| Size | 9 436 744 102 bytes |
-| SHA-256 | `149438412bedcaffcf44f806cb0c10218e9a19a9c2bbddac55e33bef303cb8fb` |
-| MD5 | `7214388489278fb94a2ac50597aba29b` |
+| Size | 9 437 106 597 bytes |
+| SHA-256 | `1f46330e07387d35a8e26d3934dd4586b39e7fd4b410bedd9bd7cc7c25e547d1` |
+| MD5 | `6312b09a57187a939945e5efd564cdf7` |
 | Audit | PASS, 29 checks, 0 blocking problem |
 | Audit command | `bash tools/audit-zip.sh work/HyperOS4-S20.zip` |
 
@@ -36,7 +38,7 @@ small text files are deflated.
 | Entry | Size (bytes) | Role |
 |---|---:|---|
 | `super.img` | 9 382 658 048 | One raw super image with six logical partitions |
-| `boot.img` | 45 688 832 | Copy of `work/out/boot-hyos990-x1s.img` |
+| `boot.img` | 46 051 328 | Copy of `work/out/boot-hyos990-x1s.img` (first-stage `odm` and `mi_ext` fstab entries) |
 | `dtbo.img` | 8 388 608 | Copy of the LineageOS 24.0 `x1s` `dtbo.img` |
 | `images.sha256` | 257 | Digests and sizes of `super.img`, `boot.img`, `dtbo.img` |
 | `check-super.sh` | 1 363 | Pre-write super partition size check (`EXPECTED=9382658048`) |
@@ -50,7 +52,7 @@ Image inputs and hashes:
 | Entry | Source | Size (bytes) | SHA-256 |
 |---|---|---:|---|
 | `super.img` | `work/out/super.img` | 9 382 658 048 | `e882c1cc7c629ed1d40595c9ed46f333e88d6557f73a90070d45b84cf85ad4a2` |
-| `boot.img` | `work/out/boot-hyos990-x1s.img` | 45 688 832 | `a0dc569af2a6fbc15a806b4652c76c07f4e96af19c3d114ffcc5c8c9bb3f3213` |
+| `boot.img` | `work/out/boot-hyos990-x1s.img` | 46 051 328 | `2f549088d391af0d954aef63cd1fc82a99fd6694bcbbbfadb0dd950dda298daa` |
 | `dtbo.img` | `work/los/dtbo.img` (LineageOS 24.0 `x1s`, 2026-12-11) | 8 388 608 | `a3c084c0d544939c6df306ea33d484498dcdc480bce5539df9b05192bfb6a2bf` |
 | `product.img` (inside `super.img`) | `work/out/product.img` | 3 873 406 976 | `f0fab67bca7fcfe27a9487dff027ace35392ae247842eb28bffe0ba64a2f407c` |
 | `mi_ext.img` (inside `super.img`) | `work/out/mi_ext.img` | 1 202 462 720 | `f40d7e0e344ee671eaccddb427abe79d6f38285af3cfeb9c7fd6a4ec8891775b` |
@@ -116,7 +118,7 @@ It writes only these three targets:
 | Target | Image | Bytes written |
 |---|---|---:|
 | `/dev/block/by-name/super` | `super.img` | 9 382 658 048 |
-| `/dev/block/by-name/boot` | `boot.img` | 45 688 832 |
+| `/dev/block/by-name/boot` | `boot.img` | 46 051 328 |
 | `/dev/block/by-name/dtbo` | `dtbo.img` | 8 388 608 |
 
 It does **not** write `vbmeta`, `metadata`, `userdata`, `bootloader`,
