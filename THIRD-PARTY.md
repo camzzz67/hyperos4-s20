@@ -40,7 +40,9 @@ copyright camzzz (Matt).
 | Xiaomi 17 Global HyperOS 4 OTA `OS4.0.1.0.XPCMIXM` | <https://cdnorg.d.miui.com/OS4.0.1.0.XPCMIXM/pudding_global-ota_full-OS4.0.1.0.XPCMIXM-user-17.0-e181e77a99.zip> | 8 525 148 629 | `4c456401b1ccf0e330cd29fc6d49f1cdacc8d9cdfb0c7b26f8a5457d0920f866` |
 | `payload.bin` of that OTA | entry of the zip above | 8 525 139 704 | `68e5fe4be16c519181a24a175b4b0ec34f86bf6e04ae4fd6c5b7f712d322fa0f` |
 | `OriginOS7-base-x1s.zip` (factory S20 `vendor`, `odm`, `dtbo`) | release `base-v1.0.0` of `camzzz67/originos7-s20` | 938 658 370 | `6e8dd54c7eb9ad2e8906f0b5829e42f892f9a88b6303f0485e917f305b249f22` |
-| Kernel source for the S20 | <https://github.com/Android-Artisan/android_kernel_samsung_exynos990>, branch `bpf111` | — | — |
+| ArtisanKRNL kernel source reference for the S20 | <https://github.com/Android-Artisan/android_kernel_samsung_exynos990>, branch `bpf111` | — | — |
+| ExtremeXT Exynos 990 kernel and device tree (upstream work) | <https://github.com/ExtremeXT/android_kernel_samsung_exynos990>, <https://github.com/ExtremeXT/android_device_samsung_exynos990> | — | — |
+| MysticGSI stock-firmware / GSI build tooling (Apache-2.0) | <https://github.com/MysticGSI/mysticgsi> | — | — |
 
 The Xiaomi firmware and the Samsung factory files are proprietary and remain
 under their owners' terms; they are not covered by the licence of this

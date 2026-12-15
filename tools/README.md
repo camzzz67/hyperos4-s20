@@ -23,10 +23,18 @@ Installer scripts of the TWRP zip are in `assets/`:
 | `assets/check-super.sh` | Compares the real size of the `super` partition with the size of `super.img` before any write. |
 | `assets/updater-script` | Stub required by recoveries; TWRP runs the shell `update-binary`. |
 
+Publication tools (new for this repository):
+
+| File | Role |
+|---|---|
+| `tools/publish/upload-gofile.sh` | Upload the final zip to GoFile, verify HTTP 200, returned size, returned MD5 and download page HTTP 200, then write the link to `reports/release-url-hyperos4.txt`. Falls back across GoFile regional upload endpoints if the global endpoint fails. |
+| `tools/publish/upload-gofile-alt.sh` | Same checks and output, skipping the global endpoint and using only the GoFile regional upload servers (for a refusal of the 9.4 GB file on the global server). |
+
 Example checks:
 
 ```sh
 bash tools/audit/selftest.sh
 PATH="$PWD/work/bin:$PATH" bash tools/super/make-super.sh
 python3 tools/ota/extract-ota.py --payload work/ota/payload.bin --list
+bash -n tools/publish/upload-gofile.sh tools/publish/upload-gofile-alt.sh
 ```
