@@ -20,18 +20,19 @@ built images and archives; confirmation on a physical `x1s` is still expected.
 
 | # | Fix | Build files / installed paths | Upstream source and commit | Branch commit |
 |---|---|---|---|---|
-| 1 | BPF locks on kernel 4.19 | `work/bpf/{netbpfload,libnetd_updatable.so,netd.o,netd_funcs.o}`; patched `service-connectivity.jar` and rebuilt APEX installed as `/system/apex/com.android.tethering.apex` inside `work/out/system.img` | `At30c/HyOS990` module `platforms/exynos990/port/system/BPF on kernel 4.19` at `ff2d7bb687b948f8404b62bcdb786b9bf3176b21`; base `tethering_legacy` from `At30c/ShitStockModOrSomething` (GPL-3.0-or-later) | `INTEGRATION_COMMIT` |
-| 2 | QBT2000 fingerprint HAL and x1s FOD geometry | `work/build/fp_hal/vendor/bin/hw/android.hardware.biometrics.fingerprint-service.samsung`, its rc and VINTF manifest, `/vendor/build.prop`, `/vendor/etc/hyos-fingerprint/*` | `At30c/HyOS990` commit `00ce229bf02e299621155060a0efb0d94a941a85`; module `modules/exynos990/fingerprint`; LineageOS HAL base `c2813c53` | `INTEGRATION_COMMIT` |
-| 3 | Xiaomi `IDisplayFeature` HAL and `hyos_displayfeature` SELinux domain | `work/build/displayfeature/vendor/bin/hw/vendor.xiaomi.hardware.displayfeature-service.hyos990`, rc, VINTF manifest, vendor policy/property contexts | `At30c/HyOS990@ff2d7bb687b948f8404b62bcdb786b9bf3176b21`: `modules/exynos990/displayfeature/displayfeature_service.cpp`, `platforms/exynos990/port/vendor/Xiaomi display feature HAL`, `platforms/exynos990/port/vendor/Display feature properties on LineageOS` | `INTEGRATION_COMMIT` |
-| 4 | Broadcom Wi-Fi SAE overlay | `/product/overlay/AospWifiResOverlay.apk` and `/product/overlay/AospWifiResOverlay_mainline.apk` inside `work/out/product.img` | `At30c/HyOS990` commit `dc43ae032cfdab862710660b2c5a68a3b97a7d2f`; module `platforms/exynos990/port/product/Broadcom Wi-Fi WPA3` | `INTEGRATION_COMMIT` |
-| 5 | HyperOS performance HAL, service, VINTF and `hyos_perf` domain | `work/build/perf/vendor/bin/hw/vendor.hyos990.perf-service`, rc, two VINTF manifests, vendor policy and ueventd rule; kernel `CONFIG_HYOS_PERF=y` | `At30c/HyOS990@ff2d7bb687b948f8404b62bcdb786b9bf3176b21`: `modules/exynos990/hyperos_perf/hal/hyperos_perf_hal.cpp`, kernel patches `0012` and `0014` (`modules/exynos990/hyperos_perf/hyperos_perf.c`) | `INTEGRATION_COMMIT` |
-| — | Preserved settings, branding and boot fstab | Product overlays, `hyperos4_defaults.sh`/rc, `mi_ext/etc/build.prop`, `work/out/boot-hyos990-x1s.img` | Repository `docs/SETTINGS.md`, `tools/boot/rebuild-boot.py`, `assets/*` | `INTEGRATION_COMMIT` |
+| 1 | BPF locks on kernel 4.19 | `work/bpf/{netbpfload,libnetd_updatable.so,netd.o,netd_funcs.o}`; patched `service-connectivity.jar` and rebuilt APEX installed as `/system/apex/com.android.tethering.apex` inside `work/out/system.img` | `At30c/HyOS990` module `platforms/exynos990/port/system/BPF on kernel 4.19` at `ff2d7bb687b948f8404b62bcdb786b9bf3176b21`; base `tethering_legacy` from `At30c/ShitStockModOrSomething` (GPL-3.0-or-later) | `90ddb113acd1a3ba83694d94a82bce15888900d1` |
+| 2 | QBT2000 fingerprint HAL and x1s FOD geometry | `work/build/fp_hal/vendor/bin/hw/android.hardware.biometrics.fingerprint-service.samsung`, its rc and VINTF manifest, `/vendor/build.prop`, `/vendor/etc/hyos-fingerprint/*` | `At30c/HyOS990` commit `00ce229bf02e299621155060a0efb0d94a941a85`; module `modules/exynos990/fingerprint`; LineageOS HAL base `c2813c53` | `90ddb113acd1a3ba83694d94a82bce15888900d1` |
+| 3 | Xiaomi `IDisplayFeature` HAL and `hyos_displayfeature` SELinux domain | `work/build/displayfeature/vendor/bin/hw/vendor.xiaomi.hardware.displayfeature-service.hyos990`, rc, VINTF manifest, vendor policy/property contexts | `At30c/HyOS990@ff2d7bb687b948f8404b62bcdb786b9bf3176b21`: `modules/exynos990/displayfeature/displayfeature_service.cpp`, `platforms/exynos990/port/vendor/Xiaomi display feature HAL`, `platforms/exynos990/port/vendor/Display feature properties on LineageOS` | `90ddb113acd1a3ba83694d94a82bce15888900d1` |
+| 4 | Broadcom Wi-Fi SAE overlay | `/product/overlay/AospWifiResOverlay.apk` and `/product/overlay/AospWifiResOverlay_mainline.apk` inside `work/out/product.img` | `At30c/HyOS990` commit `dc43ae032cfdab862710660b2c5a68a3b97a7d2f`; module `platforms/exynos990/port/product/Broadcom Wi-Fi WPA3` | `90ddb113acd1a3ba83694d94a82bce15888900d1` |
+| 5 | HyperOS performance HAL, service, VINTF and `hyos_perf` domain | `work/build/perf/vendor/bin/hw/vendor.hyos990.perf-service`, rc, two VINTF manifests, vendor policy and ueventd rule; kernel `CONFIG_HYOS_PERF=y` | `At30c/HyOS990@ff2d7bb687b948f8404b62bcdb786b9bf3176b21`: `modules/exynos990/hyperos_perf/hal/hyperos_perf_hal.cpp`, kernel patches `0012` and `0014` (`modules/exynos990/hyperos_perf/hyperos_perf.c`) | `90ddb113acd1a3ba83694d94a82bce15888900d1` |
+| — | Preserved settings, branding and boot fstab | Product overlays, `hyperos4_defaults.sh`/rc, `mi_ext/etc/build.prop`, `work/out/boot-hyos990-x1s.img` | Repository `docs/SETTINGS.md`, `tools/boot/rebuild-boot.py`, `assets/*` | `90ddb113acd1a3ba83694d94a82bce15888900d1` |
 
-`INTEGRATION_COMMIT` is filled with the branch commit hash after the first
-branch commit is created; every fix above is part of that integration commit.
-The upstream commits are the source revisions the ported code and binary
-patterns come from. The binaries and images under `work/` are build outputs and
-are not stored in git (`.gitignore` excludes `work/`).
+`90ddb113acd1a3ba83694d94a82bce15888900d1` is the integration commit on
+`fixes/refusals` that adds these fixes and this document; every fix above is
+part of that integration commit. The upstream commits are the source revisions
+the ported code and binary patterns come from. The binaries and images under
+`work/` are build outputs and are not stored in git (`.gitignore` excludes
+`work/`).
 
 ## 2. BPF locks on kernel 4.19 (priority 0)
 
@@ -483,6 +484,7 @@ git in `work/keys/` and are not distributed.
   `mi_ext.img`, `vendor.img`, `odm.img`, `super.img`,
   `boot-hyos990-x1s.img`, `dtbo.img`.
 - Kernel source kept: `work/src/kernel-x1s/`.
-- Repository integration: branch `fixes/refusals`, commits recorded in section
-  1 after the first integration commit.
+- Repository integration: branch `fixes/refusals`, commit
+  `90ddb113acd1a3ba83694d94a82bce15888900d1` (this document); all five fixes are
+  recorded in that commit.
 - No release, upload, phone flash or publication was performed.
