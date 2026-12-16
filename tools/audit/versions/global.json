@@ -1,0 +1,59 @@
+{
+  "version": "v1-hyperos4",
+  "release": "Global",
+  "base": "OS4.0.1.0.XPCMIXM",
+  "partition_labels": ["system", "system_ext", "product", "mi_ext", "vendor", "odm"],
+  "branding": {
+    "property": "ro.mi.os.version.incremental",
+    "name": "for x1s by tt:@flobrg59"
+  },
+  "sizes": {
+    "super_partition": 9437184000,
+    "super_image": 9382658048,
+    "boot_partition": 61865984,
+    "boot_image": 46051328,
+    "dtbo_partition": 8388608,
+    "dtbo_image": 8388608
+  },
+  "super_table": {
+    "group": "main",
+    "group_max": 9435086848,
+    "device_size": 9437184000,
+    "partitions": {
+      "system": {"size": 745537536, "start_sector": 2048},
+      "system_ext": {"size": 720371712, "start_sector": 1458176},
+      "product": {"size": 3873439744, "start_sector": 2865152},
+      "mi_ext": {"size": 1202716672, "start_sector": 10430464},
+      "vendor": {"size": 250609664, "start_sector": 12779520},
+      "odm": {"size": 1048576, "start_sector": 13268992}
+    }
+  },
+  "needed_partitions": ["system", "vendor", "mi_ext"],
+  "apex": {
+    "path_in_system": "system/apex/com.android.tethering.apex",
+    "cert_sha256": "c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8",
+    "pubkey_sha256": "7728e30f50bfa5cea165f473175a08803f6a8346642b5aa10913e9d9e6defef6",
+    "payload_size": 30027776,
+    "manifest_package": "com.android.tethering"
+  },
+  "bpf_checks": [
+    {"path": "bin/netbpfload", "size": 102400, "offset": "0xa570", "bytes": "09000014"},
+    {"path": "bin/netbpfload", "size": 102400, "offset": "0xa5a4", "bytes": "06000014"},
+    {"path": "bin/netbpfload", "size": 102400, "offset": "0xa5cc", "bytes": "09000014"},
+    {"path": "lib64/libnetd_updatable.so", "size": 103160, "offset": "0x92f4", "bytes": "e4000014"},
+    {"path": "etc/bpf/mainline/netd.o", "size": 460272, "offset": "0x2944c", "bytes": "000001"},
+    {"path": "etc/bpf/mainline/netd.o", "size": 460272, "offset": "0x29b54", "bytes": "000001"}
+  ],
+  "selinux": {
+    "allow_rule_counts": {
+      "IFingerprint": 38,
+      "IXiaomiFingerprint": 3,
+      "fingerprint_union": 40,
+      "IDisplayFeature": 26,
+      "displayfeature_service": 3,
+      "IPerf/IUniperf": 26,
+      "hyos_perf_service": 6
+    },
+    "displayfeature_property_contexts": 163
+  }
+}
