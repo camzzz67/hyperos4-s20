@@ -1,0 +1,6 @@
+# HyperOS 4 China release record: tag v1-hyperos4-china
+# Base: Xiaomi 17 China HyperOS 4 OS4.0.8.0.XPCCNXM (pudding)
+# Zip: work/HyperOS4-S20.zip
+size: 9424529990
+sha256: 7bedebef3552f70aee73e877f5996d21d8f9c048dab3a0947e16e12e47795a0e
+md5: 5f24ad243b11db7a2d5fc28c78637241
