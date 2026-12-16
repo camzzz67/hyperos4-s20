@@ -3,6 +3,10 @@
 #
 # Usage:
 #   bash tools/audit-zip.sh work/HyperOS4-S20.zip
+#   bash tools/audit-zip.sh work/HyperOS4-S20.zip --deep
+#
+# --deep is accepted for compatibility with the legacy invocation; the
+# semantic checks always read the needed partitions from the zip.
 #
 # The audit never touches a phone and never writes a partition. It reads the zip,
 # checks the shell installer, the required entries, the image hashes, and the
@@ -19,13 +23,24 @@
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-ZIP=${1:-}
+ZIP=""
+DEEP=0
 SUPER_MAX=9437184000
 BOOT_MAX=61865984
 DTBO_MAX=8388608
 
-if [ -z "$ZIP" ] || [ "$#" -ne 1 ]; then
-  echo "usage: $(basename "$0") <zip>"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --deep) DEEP=1; shift ;;
+    -h|--help) echo "usage: $(basename "$0") [--deep] <zip>"; exit 0 ;;
+    -*) echo "audit-zip.sh: unknown option: $1"; echo "usage: $(basename "$0") [--deep] <zip>"; exit 2 ;;
+    *) if [ -z "$ZIP" ]; then ZIP=$1; shift; else
+         echo "audit-zip.sh: unexpected argument: $1"; echo "usage: $(basename "$0") [--deep] <zip>"; exit 2
+       fi ;;
+  esac
+done
+if [ -z "$ZIP" ]; then
+  echo "usage: $(basename "$0") [--deep] <zip>"
   exit 2
 fi
 [ -f "$ZIP" ] || { echo "audit-zip.sh: no such file: $ZIP"; exit 2; }
