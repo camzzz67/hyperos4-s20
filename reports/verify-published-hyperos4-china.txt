@@ -1,0 +1,126 @@
+VERIFICATION OF THE PUBLISHED HYPEROS4-S20 CHINA ZIP
+Date: 16 December 2026 (UTC)
+Repository: camzzz67/hyperos4-s20, branch build/china
+Commit inspected: fce4a8276f114c7246ba169929ba49fb1f3acf35
+Published page: https://gofile.io/d/JBdFtiqH
+
+No phone was used, nothing was flashed, and no partition was written.
+
+1. DOWNLOAD AND FINGERPRINT COMPARISON
+---------------------------------------
+The GoFile page was resolved to its storage endpoint:
+https://store9.gofile.io/download/web/29dd355b-1d2e-485d-9a39-4189304bcb33/HyperOS4-S20.zip
+(store9.gofile.io resolved to 94.139.32.9; guest accountToken cookie and
+Referer https://gofile.io/ sent as for a normal GoFile download).
+
+The downloaded byte stream was fed directly to SHA-256, MD5 and AES-256-CTR.
+Only the AES ciphertext was written to disk. No complete plaintext zip was
+written: the path with the zip name was a sparse stub of 0 allocated blocks
+used only as a read-only view for unzip, and it was deleted with the
+ciphertext and key after the checks. Each 4 MiB chunk was hashed in order.
+
+HTTP status: 200 OK
+Content-Length header: 9424529990
+Content-Disposition: attachment; filename*=UTF-8''HyperOS4-S20.zip
+Downloaded size: 9424529990 bytes (expected 9424529990) - EQUAL
+Downloaded SHA-256: 7bedebef3552f70aee73e877f5996d21d8f9c048dab3a0947e16e12e47795a0e
+Expected SHA-256:   7bedebef3552f70aee73e877f5996d21d8f9c048dab3a0947e16e12e47795a0e
+SHA-256 result: EQUAL
+Downloaded MD5: 5f24ad243b11db7a2d5fc28c78637241
+Expected MD5:   5f24ad243b11db7a2d5fc28c78637241
+MD5 result: EQUAL
+Differing byte: none found. The complete stream (all 9424529990 bytes) gives
+the announced SHA-256 and MD5 exactly; a single changed byte would change the
+digests. No plaintext local zip was available for a direct byte-by-byte diff;
+the full-stream digests are the comparison.
+Stream exit code: 0 (46.2 s)
+Evidence: work/china/download/stream-download.log,
+          work/china/download/stream-result.json,
+          work/china/download/download.headers
+
+2. ENTRIES EXTRACTED FROM THE DOWNLOADED ZIP
+--------------------------------------------
+The four entries were extracted from the streamed zip through the read-only
+decrypting view, then compared with the files at commit
+fce4a8276f114c7246ba169929ba49fb1f3acf35 (full GitHub tree archive of that
+commit). Sizes are in bytes.
+
+Entry in zip                              Zip size  Zip SHA-256                                                     Repo file                    Repo size  Repo SHA-256                                                    Equal
+META-INF/com/google/android/update-binary 6860      f1ce491a883c0e7e75a19e0b43d1433aceb94e3a5819b64a02c11e5bcd9e2243 assets/update-binary          6860       f1ce491a883c0e7e75a19e0b43d1433aceb94e3a5819b64a02c11e5bcd9e2243 YES
+install-logical.sh                        15809     c76ce1c2a75890abddf05e00d03a4d02447f48b31c754634b05ad85c1c8bfc77 assets/install-logical.sh    15809      c76ce1c2a75890abddf05e00d03a4d02447f48b31c754634b05ad85c1c8bfc77 YES
+check-super.sh                            14092     9df310e21b4336b0062b87af0b18be6db1b0bacc14d2f70c8bd1901a83fd6049 assets/check-super.sh        14096      5b0ddcc010d5c85c27b5d024bcd14a2267905f25d54c1ad8d56beedc57445d70 see note
+FLASH-INFO.txt                            4486      003d853c6a60af958123b4751a7c56ff936c02777c3fcb407b05503f4ece473d FLASH-INFO.txt               4486       003d853c6a60af958123b4751a7c56ff936c02777c3fcb407b05503f4ece473d YES
+
+Note on check-super.sh: the repository file is the packaging template with
+line 35 EXPECTED=EXPECTED_BYTES (documented in assets/check-super.sh,
+docs/BUILD-CHINA.md and docs/RELEASE-HYPEROS4-CHINA.md). The packaging step
+replaces EXPECTED_BYTES with the real super.img size 9370075136, 4 bytes
+shorter. After the exact substitution
+sed 's/^EXPECTED=EXPECTED_BYTES$/EXPECTED=9370075136/'
+the template is 14092 bytes with SHA-256
+9df310e21b4336b0062b87af0b18be6db1b0bacc14d2f70c8bd1901a83fd6049,
+byte-for-byte equal to the zip entry (cmp exit 0). No other line differs.
+
+3. FLASH-INFO.TXT FROM THE DOWNLOADED ZIP
+-----------------------------------------
+FORMAT=1, VERSION=v1-hyperos4-china, SUPER_PARTITION=9437184000,
+SUPER_IMAGE=9370075136, GROUP_NAME=main, GROUP_MAX=9370075136,
+PARTITION_COUNT=6.
+Required values present and exact:
+  FORMAT=1
+  BOOT_PARTITION=61865984
+  BOOT_IMAGE=46051328
+  DTBO_PARTITION=8388608
+  DTBO_IMAGE=8388608
+Six partitions (PARTITION lines):
+  system 970981376
+  system_ext 804257792
+  product 5522849792
+  mi_ext 458227712
+  vendor 250609664
+  odm 1048576
+Sum of the six partition sizes: 8007974912 bytes (<= GROUP_MAX 9370075136).
+The extracted FLASH-INFO.txt is byte-identical to FLASH-INFO.txt at commit
+fce4a8276f114c7246ba169929ba49fb1f3acf35 (4486 bytes, SHA-256 003d853c...).
+No prepublication wording is present.
+
+4. AUDIT VERDICTS ON THE DOWNLOADED ZIP
+----------------------------------------
+Both tools were read from the full tree at commit
+fce4a8276f114c7246ba169929ba49fb1f3acf35 and run on the streamed download.
+The erofs-utils binaries needed by semantic-audit.py were supplied from the
+audit host work/verify/sysroot (fsck.erofs, dump.erofs).
+
+a) bash tools/audit-zip.sh <zip> --deep
+   Tool: 12154 bytes, SHA-256
+   a3bada08552e44246f175e1f4b1cd7ada2aa835e1d539c4808bbf920f140e1f9
+   VERDICT: AUDIT: PASS - 36 check(s) passed, 0 blocking problem(s)
+   36 [ OK ] lines, 0 [REFUS] lines. Exit code: 0.
+   Log: work/china/verify/logs/audit-zip.log
+
+b) bash tools/release/verify-zip.sh <zip> --env-out work/china/verify/verify.env
+   Tool: 19028 bytes, SHA-256
+   cef6afc6b2f44f372c6cea5b2d718a947d5fdbfcf11475dbd5babe166e4f7fd7
+   VERDICT: VERIFY: PASS - the zip, its scripts and the announcement agree
+   52 [ OK ] lines, 0 [REFUS] lines, 0 [WARN] lines. Exit code: 0.
+   Announcement source: docs/ZIP-CHINA.txt at commit fce4a82.
+   Size 9424529990 and SHA-256 7bedebef...47795a0e match.
+   verify.env: SIZE=9424529990,
+   SHA256=7bedebef3552f70aee73e877f5996d21d8f9c048dab3a0947e16e12e47795a0e,
+   MD5=5f24ad243b11db7a2d5fc28c78637241.
+   Log: work/china/verify/logs/verify-zip.log
+
+5. EVIDENCE FILES
+-----------------
+reports/verify-published-hyperos4-china.txt (this file)
+work/china/download/stream-result.json
+work/china/download/stream-download.log
+work/china/download/download.headers
+work/china/download/ziplist.txt
+work/china/extracted/update-binary
+work/china/extracted/install-logical.sh
+work/china/extracted/check-super.sh
+work/china/extracted/FLASH-INFO.txt
+work/china/verify/logs/audit-zip.log
+work/china/verify/logs/verify-zip.log
+work/china/verify/verify.env
