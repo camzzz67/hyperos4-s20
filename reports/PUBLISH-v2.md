@@ -107,10 +107,43 @@ Still not proven on a real Galaxy S20 (nothing was flashed or booted):
 
 ## 5. GitHub releases, tags, docs and commits
 
-- China release tag/release: `v2-hyperos4-china`, target `main`.
-- Global release tag/release: `v2-hyperos4`, target `main`.
-- Existing releases/tags `v1-hyperos4-china` and `v1-hyperos4` were not
-  modified or deleted.
+### Created releases
+
+| Base | Release/tag | Release id | URL | Published (UTC) | Latest |
+|---|---|---:|---|---|---|
+| China (recommended) | `v2-hyperos4-china` | 485121404 | <https://github.com/camzzz67/hyperos4-s20/releases/tag/v2-hyperos4-china> | 2026-12-16T16:35:49Z | yes |
+| Global | `v2-hyperos4` | 485121668 | <https://github.com/camzzz67/hyperos4-s20/releases/tag/v2-hyperos4> | 2026-12-16T16:36:02Z | no |
+
+Both were created with target `main`, no GitHub release assets (the zip is on
+GoFile), and the complete hashes, sizes, GoFile links, corrections, internal
+`VERSION` note and limits in the release body. China was created first with
+`make_latest=true`; Global was created with `make_latest=false`, so China is
+the latest release.
+
+### Tags
+
+Verified with `GITHUB_LIST_REPOSITORY_TAGS` after both releases were created:
+
+- `v2-hyperos4-china` -> `d7dc4ab4d7e1753f19ffb6de2e509cd141de1b77`
+- `v2-hyperos4` -> `d7dc4ab4d7e1753f19ffb6de2e509cd141de1b77`
+- `v1-hyperos4-china` unchanged -> `896007983d9ef69a805838bb33b206b7e9f7a8c8`
+- `v1-hyperos4` unchanged -> `c0db7c4c6bd3676d68da782eaea82c7817d8d7f6`
+
+The existing releases `v1-hyperos4-china` (id 484138941, with its
+`FLASH-INFO.txt` asset) and `v1-hyperos4` (id 484060939) were not modified or
+deleted.
+
+### Commits on `main`
+
+| Commit | Files |
+|---|---|
+| `2df0481e198ed99be9ad46b96c5e43e81e334a07` | `README.md` |
+| `8a341193e4f681f2403821b2cece1dacd9945e2a` | `docs/STATE.md`, `docs/FLASH-PLAN.md` |
+| `ed3279904ac2e5f4f6ca6ec8d776477b03eca4b0` | `docs/INSTALL.md`, `reports/RELEASE-CHECKLIST.md`, `docs/ZIP-CHINA.txt`, `reports/release-url-hyperos4-china-v2.txt`, `reports/release-url-hyperos4-v2.txt`, `reports/PUBLISH-v2.md` |
+| `a36c2c3991bb9d45652ba71364f6fe6c0ef6f8f4` | `docs/DOWNLOAD.md`, `docs/RELEASE-HYPEROS4-CHINA.md` |
+| `d7dc4ab4d7e1753f19ffb6de2e509cd141de1b77` | `docs/RELEASE-HYPEROS4.md` (also the commit tagged by both v2 tags) |
+| final report commit | this report update (`reports/PUBLISH-v2.md`) |
+
 - Updated docs: `docs/STATE.md`, `docs/FLASH-PLAN.md`, `docs/DOWNLOAD.md`,
   `docs/INSTALL.md`, `docs/ZIP-CHINA.txt`,
   `docs/RELEASE-HYPEROS4-CHINA.md`, `docs/RELEASE-HYPEROS4.md`, `README.md`,
