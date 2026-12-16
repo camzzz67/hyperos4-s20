@@ -4,8 +4,10 @@ Written on 15 December 2026 against the first commits of
 `camzzz67/hyperos4-s20`. Updated on 16 December 2026 after checking the two
 published zips, rebuilding the installer entries, comparing the HyperOS 4
 boot path with `At30c/HyOS990`, and publishing the rebuilt zips as
-`v2-hyperos4-china` (first) and `v2-hyperos4`. This page says what is measured and checked,
-and what does not exist yet. Nothing here says that the port boots on a phone.
+`v2-hyperos4-china` (first) and `v2-hyperos4`. Updated again on 16 December
+2026 with the static fstab-path proof and the built-in driver check (section
+10). This page says what is measured and checked, and what does not exist yet.
+Nothing here says that the port boots on a phone.
 
 ## 0. Current direction (15 December 2026)
 
@@ -78,6 +80,9 @@ From `docs/DEVICE.md` (`originos7-s20`, same phone):
 | `bash -n` on `assets/check-super.sh`, `assets/install-logical.sh`, `assets/update-binary` | no error |
 | `bash tools/audit-zip.sh <v2 zip> --deep` (both) | PASS: 36 checks, 0 blocking problem |
 | `bash tools/release/verify-zip.sh <v2 zip>` (both) | PASS: entries, images, `FLASH-INFO.txt`, assets by size and SHA-256, announcement agree |
+| Android 17 `ReadDefaultFstab`/`GetFstabPath` proof against the ramdisk and vendor fstabs (section 10) | PASS statically: first stage reads ramdisk `/system/etc/fstab.exynos990` (six logical rows); second stage reads `/vendor/etc/fstab.exynos990` and skips `first_stage_mount` rows; missing `odm`/`mi_ext` vendor rows are not a gap; no rebuild |
+| Kernel IKCONFIG extracted from the China `boot.img` kernel (`scripts/extract-ikconfig`) | 2 109 `=y`, 0 `=m`, 3 360 not set; no `.ko` in ramdisk or vendor; module support compiled in but unused (section 10) |
+| GoFile China link recheck (16 December 2026) | TCP 443 connect timeout to `gofile.io`, `api.gofile.io` and `upload.gofile.io`; no HTTP response, so no stream download or second SHA-256; release body still carries the link and hashes |
 
 The `verify-zip.sh` pass for the v2 zips uses the published `DOWNLOAD.md`,
 `ZIP-CHINA.txt` and release pages carrying the v2 zip numbers. The verifier
@@ -245,12 +250,20 @@ Remaining boot risks to prove on a real phone:
 2. The ramdisk contains no `snapuserd` or `toolbox_ramdisk`, and `super` is
    not A/B-suffixed. If the bootloader or a runtime path adds a slot suffix,
    the partition names would not match the table.
-3. The vendor fstab has only four `/vendor` entries while the boot ramdisk
-   fstab has six. Second-stage mount must not depend on the missing `odm` and
-   `mi_ext` rows in `/vendor/etc/fstab.exynos990`.
-4. The kernel is a LineageOS 24 kernel with HyOS patches, and the vendor tree
-   has no `.ko` modules: all needed drivers must be built in. Display, touch,
-   storage, radio, audio and cameras are unproven on `x1s`.
+3. **Resolved statically on 16 December 2026 (section 10).** The boot
+   ramdisk fstab is read in first stage (`/system/etc/fstab.exynos990`), so
+   all six logical partitions are mounted there. The vendor fstab is read
+   only in second stage by the vendor `mount_all` calls, which skip every
+   `first_stage_mount` row; the absent `odm` and `mi_ext` rows in
+   `/vendor/etc/fstab.exynos990` therefore do not remove those mounts. The
+   runtime mount of the six partitions is still unproven on a phone.
+4. **Checked statically on 16 December 2026 (section 10).** The extracted
+   kernel config has 2 109 built-in `=y` options, 0 `=m`, and the ramdisk and
+   vendor tree contain no `.ko` files; no init script calls `insmod` or
+   `modprobe`. Module support is compiled in (`CONFIG_MODULES=y`), but the
+   build does not depend on external modules. Probe and hardware behaviour
+   of each driver (display, touch, storage, radio, audio, cameras, Wi-Fi,
+   Bluetooth, NFC, sensors) remain unproven on `x1s`.
 5. SELinux policy files and their `plat_sepolicy` hash agree statically, but
    runtime policy loading, `dm-verity`/AVB and first-boot service rules are
    unproven.
@@ -260,3 +273,133 @@ Remaining boot risks to prove on a real phone:
 7. `hyos_ab` is compiled into the kernel but not activated by cmdline or
    ramdisk marker. Real boot must confirm that the kernel does not expect an
    `_a`/`_b` suffix.
+
+## 10. Static proof: fstab path and built-in drivers (16 December 2026)
+
+No phone was used and no image or zip was changed for this check. The
+question was whether the vendor fstab (four logical rows) creates a boot gap
+next to the ramdisk fstab (six logical rows), and whether the kernel expects
+`.ko` modules from vendor.
+
+### 10.1 Which fstab Android 17 init reads
+
+Sources read: AOSP `android17-release` (`platform/system/core` commit
+`545d2487e38192a2ce25040897ced877cf6b4f53`,
+`init/first_stage_mount_android.cpp`, `init/first_stage_mount.cpp`; and
+`platform/system/fs/fs_mgr` commit
+`157112fcbaa00b6e84c63146cfde249c56cd652c`, `libfstab/fstab.cpp`,
+`fs_mgr.cpp`). Line references are to those files.
+
+1. **First stage calls the default fstab reader.** In
+   `first_stage_mount_android.cpp` lines 48-60,
+   `FirstStageMount::Create()` calls `ReadDefaultFstab(&fstab)` (`failed to
+   read default fstab for first stage mount`) and then selects the
+   `first_stage_mount` entries. `ReadDefaultFstab()` (`libfstab/fstab.cpp`
+   lines 765-780) calls `GetFstabPath()`.
+2. **Path search order.** `GetFstabPath()` (`libfstab/fstab.cpp` lines
+   468-490) tries `fstab_suffix`, then `hardware`, then
+   `hardware.platform`; for each suffix it checks:
+   `/odm/etc/fstab.`, `/vendor/etc/fstab.`, `/system/etc/fstab.`,
+   `/first_stage_ramdisk/system/etc/fstab.`, `/fstab.`,
+   `/first_stage_ramdisk/fstab.` and returns the first existing file.
+   The ramdisk `init` binary contains all six prefix strings (offsets
+   0x140e9, 0x188ac, 0x222f, 0x19907, 0x88b1, 0x13dd), plus
+   `failed to read default fstab for first stage mount` (0x69fd) and
+   `ReadDefaultFstab` (0x1c435); `init` SHA-256 is
+   `3e5e8ed6f766b0c857eb9e65bc86e55de480d3bda5bb6b3bd1ee06b37c52ccdc`
+   (3 568 448 bytes) in both `boot.img` files.
+3. **The only fstab in the boot ramdisk is `/system/etc/fstab.exynos990`.**
+   The ramdisk tree has 16 cpio records and no `/vendor/etc`,
+   `/odm/etc`, `/first_stage_ramdisk`, `/fstab.exynos990` or
+   `/first_stage_ramdisk/fstab.exynos990`; its only fstab is
+   `system/etc/fstab.exynos990` (3 168 bytes, SHA-256
+   `d0a034c30ff85b59226885a4fa8c362eb1c4f602bffac28b38c25c85bd4c1ee6`).
+   The DTB `chosen` `bootargs` contains `androidboot.hardware=exynos990`
+   (DTB offset 0x39ac4; the China DTB SHA-256 is
+   `92bb96f1ee7f03d82e7db3210a7f751dfb02e48d5edd0e591ffe721b51423653`),
+   so the suffix is `exynos990`. Before `/vendor` is mounted,
+   `/odm/etc/fstab.exynos990` and `/vendor/etc/fstab.exynos990` do not
+   exist; `GetFstabPath()` therefore returns the ramdisk
+   `/system/etc/fstab.exynos990`. The vendor fstab is **not** read in first
+   stage.
+4. **The ramdisk fstab mounts all six logical partitions in first stage.**
+   Its six `first_stage_mount` rows cover `system`, `system_ext`, `vendor`,
+   `product`, `odm /odm` and `mi_ext /mnt/vendor/mi_ext` (`mi_ext` has
+   `nofail`). In `first_stage_mount.cpp`, `TrySwitchSystemAsRoot()` mounts
+   `/system` and switches root to it (lines 283-300), then
+   `MountPartitions()` mounts the other rows (lines 349-384); a failed
+   mount is fatal except for `nofail` or `formattable` rows. `odm` has no
+   `nofail`, so it must mount; `mi_ext` is allowed to fail without stopping
+   first stage.
+5. **Second stage reads the vendor fstab but skips first-stage rows.**
+   Vendor `etc/init/init.exynos990.rc` lines 1523 and 1526 run
+   `mount_all /vendor/etc/fstab.${ro.hardware} --late` and `--early`
+   (`ro.hardware=exynos990`), so the vendor fstab is read there. Both
+   vendor images contain `etc/fstab.exynos990` (3 046 bytes, SHA-256
+   `369d8a6bff4463644836bb5202248aa97ffa28ed278ae2a09ae7fd999464398c`,
+   identical in `vendor-c.img` and `vendor-g.img`); its four logical rows
+   (`system`, `system_ext`, `vendor`, `product`) all carry
+   `first_stage_mount`. In `fs_mgr.cpp` `fs_mgr_mount_all()` (lines
+   1541-1570), any entry with `first_stage_mount` is skipped unless it is
+   formattable and not yet mounted. The missing `odm` and `mi_ext` rows in
+   the vendor fstab are therefore never visited; `fs_mgr_mount_all()` does
+   not unmount partitions, and no vendor init script calls `umount_all`.
+   `/odm` and `/mnt/vendor/mi_ext` stay mounted from first stage.
+6. **Conclusion.** The difference between the two fstab files is not a
+   boot gap in the static path. No vendor fstab row was added, no
+   `vendor.img` or `super.img` was rebuilt, and the published China zip is
+   unchanged. Runtime mount of the six `dm` logical devices from the real
+   `super` partition remains unproven until a phone boot.
+
+### 10.2 Driver modules
+
+- `scripts/extract-ikconfig` on the China kernel (`work/piece2/unpack-c/kernel`,
+  SHA-256 `2581a35f72b5499a6d99624344d95b5d1004d48cee47078b43f16cba84ff93f4`)
+  returns the same configuration as the Global kernel (SHA-256
+  `c3708f78c7e4a82aa081390849e24b9200f5aef0a5ed35597e148bf28d7fb51d`,
+  6 775 lines): 2 109 `CONFIG_*=y`, **0** `=m`, 3 360 not set.
+- Module support is compiled in (`CONFIG_MODULES=y`, `CONFIG_MODULE_UNLOAD=y`,
+  `CONFIG_MODVERSIONS=y`, `CONFIG_MODULE_SIG=n`), and the kernel vermagic is
+  `4.19.325-cip126-st10 SMP preempt mod_unload modversions aarch64`. No
+  `.ko`/`.ko.*` file exists in the boot ramdisk, `vendor-c-tree`,
+  `vendor-g-tree`, `vendor_dlkm` or `odm_dlkm`; `vendor_dlkm` and
+  `odm_dlkm` contain only `etc/build.prop`, and the `super` table has no
+  `system_dlkm`/`vendor_dlkm` partition. No vendor init `.rc` or ramdisk file
+  calls `insmod` or `modprobe`.
+- Built-in options include: EROFS (`EROFS_FS`, XATTR, ACL, SECURITY, ZIP),
+  `DM_VERITY`, `DM_CRYPT`, `DM_USER`, `EXT4_FS`, `F2FS_FS`,
+  `SECURITY_SELINUX`, `OVERLAY_FS`; storage `SCSI_UFS_EXYNOS`,
+  `UFSFEATURE`, `UFSHPB`, `MMC_DW_EXYNOS`; USB `USB_DWC3_EXYNOS`,
+  `PHY_EXYNOS_USBDRD`; display `EXYNOS_DPU30`, `EXYNOS_MIPI_DSIM`,
+  `EXYNOS_DECON_LCD_S6E3HAB`, `MALI_MIDGARD`; touch
+  `TOUCHSCREEN_SEC_TS_Y79A`; audio `SND_SOC_SAMSUNG_EXYNOS9830`,
+  `SND_SOC_SAMSUNG_ABOX`, `SND_SOC_CS35L41`; camera `VIDEO_EXYNOS`,
+  `EXYNOS_PABLO_ISP`, camera CIS `3J1`/`GW2`/`2LA`/`2LD`; connectivity
+  `BCM4375`, `BCMDHD_PCIE`, `BCM_DHD_WLAN`, `BROADCOM_WIFI`, `BT_BCM43XX`,
+  `SAMSUNG_NFC`; sensors `SENSORS_SSP` (with LSM6DSO, LPS22H, TMD4907),
+  `SENSORS_SX9360`, `SENSORS_TCS3407`, `SENSORS_QBT2000`; charging
+  `MFD_MAX77705`, `CHARGER_MAX77705`, `FUELGAUGE_MAX77705`,
+  `BATTERY_SAMSUNG`; modem interface `EXYNOS_MODEM_IF`,
+  `SEC_MODEM_S5100`.
+- **Limit of this proof:** the files show that this build does not expect
+  external `.ko` modules from vendor and that the listed options are
+  compiled in. They do not show that every driver probes, that firmware
+  files load, or that any hardware works. Those remain phone-only tests
+  (display, touch, storage, radio, audio, cameras, fingerprint, Wi-Fi,
+  Bluetooth, NFC, sensors and reboot stability).
+
+### 10.3 Publication recheck (China)
+
+- GoFile China `https://gofile.io/d/NYGyvabR` was retried on 16 December
+  2026. DNS returned `23.237.53.186` and `160.202.167.55`, but TCP port 443
+  timed out for `gofile.io`, `api.gofile.io` and `upload.gofile.io` (curl
+  exit 28, HTTP code 000); `store10.gofile.io` IPv6 was unreachable from the
+  VM. No HTTP response was received, so no stream download or second
+  SHA-256 could be done. The upload evidence remains: HTTP 200 JSON `ok`,
+  returned size 9 424 530 667 bytes and MD5 `73eeb22b03db52996ee0b9bce787fc86`
+  matching local.
+- GitHub release `v2-hyperos4-china` (release id 485121404) was fetched with
+  the GitHub API. Its description contains
+  `https://gofile.io/d/NYGyvabR`, size 9 424 530 667 bytes, SHA-256
+  `6b6e457abc7ed61b6348947c1865561508439a9114ce7ff6076bb8db8a2f5e14` and
+  MD5 `73eeb22b03db52996ee0b9bce787fc86`, matching the published zip data.
