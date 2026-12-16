@@ -8,7 +8,8 @@ more than **10 GB of intermediates per chat**. This page records what was
 removed, what remains, and how to rebuild the removed inputs.
 
 No image was rebuilt, no phone was used, nothing was flashed and nothing was
-published for this cleanup.
+published for this cleanup. (The 16 December 2026 zip rebuild used the same
+images and is recorded in `docs/RELEASE-HYPEROS4.md`.)
 
 ## 1. Result
 
@@ -30,7 +31,7 @@ no Git repository and no `docs/` file was removed.
 
 | Path | Bytes | Provenance | Why it is safe to remove |
 |---|---:|---|---|
-| `work/out/super.img` | 9 382 658 048 | Assembled from the six final images in `work/out/` | Exact duplicate of `super.img` in `work/HyperOS4-S20.zip`: the zip entry and `images.sha256` both give SHA-256 `e882c1cc7c629ed1d40595c9ed46f333e88d6557f73a90070d45b84cf85ad4a2` and size 9 382 658 048. Rebuild with `tools/super/make-super.sh`. |
+| `work/out/super.img` | 9 382 658 048 | Assembled from the six final images in `work/out/` | Exact duplicate of `super.img` in `work/HyperOS4-S20.zip`: the zip entry and `images.sha256` both give SHA-256 `2c7e72af5a5272cebc3c85b3b38c15caf86fbb947d694a79c6c5b44e057eca1e` and size 9 382 658 048. Rebuild with `tools/super/make-super.sh`. |
 | `work/tmp/product_tree` | 5 604 741 870 | Extracted from the final `work/out/product.img` | Rebuild with `fsck.erofs --extract`; the final image is kept. |
 | `work/tmp/miext_tree` | 1 648 822 618 | Extracted from the final `work/out/mi_ext.img` | Same; final image kept. |
 | `work/tmp/sysext_tree` | 1 239 451 225 | Extracted from the final `work/out/system_ext.img` | Same; final image kept. |
@@ -49,12 +50,12 @@ pieces had already deleted them after recording their URLs and hashes in
 
 | Path | Size | Reason to keep |
 |---|---:|---|
-| `work/HyperOS4-S20.zip` | 9 437 106 597 bytes | Latest final candidate zip; contains `super.img`, `boot.img`, `dtbo.img`, `images.sha256` and the installer. |
-| `work/out/product.img` | 3 873 406 976 bytes | Final 4.19-compatible EROFS image; input to `super.img`. |
-| `work/out/mi_ext.img` | 1 202 462 720 bytes | Final EROFS image; input to `super.img`. |
-| `work/out/system.img` | 739 262 464 bytes | Final EROFS image; input to `super.img`. |
-| `work/out/system_ext.img` | 719 810 560 bytes | Final EROFS image; input to `super.img`. |
-| `work/out/vendor.img` | 249 479 168 bytes | Final rebuilt vendor image; input to `super.img`. |
+| `work/HyperOS4-S20.zip` | 9 437 111 920 bytes | Final zip; contains `super.img`, `boot.img`, `dtbo.img`, `images.sha256` and the installer. |
+| `work/out/product.img` | 3 873 394 688 bytes | Final 4.19-compatible EROFS image; input to `super.img`. |
+| `work/out/mi_ext.img` | 1 202 286 592 bytes | Final EROFS image; input to `super.img`. |
+| `work/out/system.img` | 744 517 632 bytes | Final EROFS image; input to `super.img`. |
+| `work/out/system_ext.img` | 719 745 024 bytes | Final EROFS image; input to `super.img`. |
+| `work/out/vendor.img` | 249 774 080 bytes | Final rebuilt vendor image; input to `super.img`. |
 | `work/src/kernel-x1s` | about 1.3 GB | Patched LineageOS kernel source needed for the BPF fix and a later kernel rebuild. Not an intermediate. |
 | `.dl` | 582 MB | Local build tools (`lpmake`, `lpdumps`, SDK, JRE, Python packages); needed to rebuild `super.img` and the zip. |
 | `work/tmp` | 593 MB | Settings APK evidence (`settings_apk`, 138 MB), dex dumps and small helper scripts used by the reports. Under the 10 GB intermediate limit. |
@@ -148,7 +149,7 @@ PARTS='system system_ext product mi_ext vendor odm' bash tools/super/make-super.
 
 The full `lpmake` table and verification commands are in
 `docs/SUPER-ASSEMBLY.md`. The retained copy in `work/HyperOS4-S20.zip` has
-SHA-256 `e882c1cc7c629ed1d40595c9ed46f333e88d6557f73a90070d45b84cf85ad4a2`.
+SHA-256 `2c7e72af5a5272cebc3c85b3b38c15caf86fbb947d694a79c6c5b44e057eca1e`.
 
 ## 6. Hard limit
 

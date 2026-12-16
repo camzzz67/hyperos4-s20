@@ -1,46 +1,40 @@
 #!/sbin/sh
-# update-binary - the installer of this shell zip (HyperOS 4, Galaxy S20, x1s).
-#
-# This zip carries its own installer. It needs no file from another ROM: the
-# script below, install-logical.sh and check-super.sh are enough.
-#
-# TWRP runs this file directly. The updater-script beside it is a stub: a zip
-# with a shell update-binary does not go through an edify interpreter.
+# update-binary - installer of the HyperOS 4 TWRP shell zip (Galaxy S20, x1s).
 #
 # What it does, in this order:
 #   1. checks the model (SM-G980F / SM-G981B, device x1s)
-#   2. finds the zip and reads its central directory
-#   3. backs up boot and dtbo to /sdcard/HyperOS4-backup/
-#   4. runs check-super.sh: is super.img smaller than the super partition?
-#   5. runs install-logical.sh: six checks, one write of super, one read-back
+#   2. finds the zip and checks the tools
+#   3. checks boot.img and dtbo.img entries, sizes, fingerprints and source
+#      SHA-256 before any write
+#   4. runs check-super.sh: FLASH-INFO.txt format/version/sizes, real super
+#      partition and liblp table (codes 10 to 15 on refusal)
+#   5. runs install-logical.sh: FLASH-INFO/table/source SHA check, ONE backup
+#      of boot/dtbo (sdcard, /tmp fallback), super write and read-back
 #   6. writes boot.img and dtbo.img, then reads both back
 #
-# Every log line goes to /tmp/hyperos4-update-binary.log and to the screen.
-# It never decompresses a zip entry into /tmp: check-super.sh and
-# install-logical.sh are read into shell variables and run with sh -c.
+# Logs: /tmp/hyperos4-update-binary.log and /tmp/hyperos4-install-logical.log.
+# Scripts are read into shell variables and run with sh -c; no zip entry is
+# decompressed into /tmp.
 #
 # Exit codes:
 #   0  every check passed, super, boot and dtbo are written and read back
-#   3  wrong model, no readable zip, missing tool, a zip entry that is absent,
-#      or check-super.sh refused the super partition size
-#  30  a logical partition is missing from the super table (install-logical.sh)
-#  31  a dm device exists but its dm/name is not the expected one
-#  32  the resolved path is not a block device
-#  33  the size of the partition cannot be read
-#  34  the image is missing from the zip, or empty
-#  35  a logical partition is smaller than its image
-#  36  dd failed while writing boot or dtbo
-#  37  boot or dtbo read back with another sha256 than images.sha256
-#  38  zeroing a logical partition tail failed (per-image route)
-#  39  the boot or dtbo backup failed
-#  40  the zip path is not set or not readable
+#   3  wrong model, unreadable/missing zip entry or tool (nothing written)
+#  10  super partition too small (check-super.sh)
+#  11  no super partition (check-super.sh)
+#  12  super partition size unreadable (check-super.sh)
+#  13  FLASH-INFO.txt absent/invalid/unsupported format or version (check-super.sh)
+#  14  FLASH-INFO.txt size differs from real partition, zip or EXPECTED (check-super.sh)
+#  15  liblp table missing or differs from FLASH-INFO.txt (check-super.sh)
+#  30 31 32 33 34 35 36 37 38: per-image route or boot/dtbo write/read-back
+#  39  boot/dtbo backup failed; nothing was written
+#  40  zip path not set or not readable
 #  41  images.sha256 has no line for super, boot, dtbo or a logical image
-#  42  no super partition on this phone, or it is not a block device
-#  43  the size of the super partition cannot be read
-#  44  super.img is bigger than the super partition
-#  45  the write of super.img failed
-#  46  the read-back of super differs from images.sha256
-# Codes 30 to 46 come from install-logical.sh and are passed through as-is.
+#  42  no super partition or not a block device
+#  43  super partition size unreadable
+#  44  super, boot or dtbo image is bigger than its partition; nothing written
+#  45  super write failed (super may be partial)
+#  46  super source or read-back SHA-256 differs from images.sha256
+#  47 48 49: FLASH-INFO.txt or liblp table invalid in install-logical.sh
 
 set -u
 LOG=/tmp/hyperos4-update-binary.log
@@ -52,7 +46,7 @@ die() { say "$2"; say "REFUSED code $1"; exit "$1"; }
 say "HyperOS 4 for Samsung Galaxy S20 (x1s) - shell installer"
 say "log: $LOG"
 
-# ------------------------------------------------------------- 1. the model
+# 1. model
 MODEL=$(getprop ro.boot.em.model 2>/dev/null)
 DEVP=$(getprop ro.product.device 2>/dev/null)
 case "$MODEL" in
@@ -63,7 +57,7 @@ case "$MODEL" in
 esac
 say "model $MODEL, device $DEVP"
 
-# --------------------------------------------------------------- 2. the zip
+# 2. zip and tools
 Z="${ZIPFILE:-}"
 if [ -z "$Z" ] || [ ! -r "$Z" ]; then
   for c in /tmp/*.zip /sdcard/*.zip /external_sd/*.zip; do
@@ -74,51 +68,57 @@ fi
 [ -n "${Z:-}" ] && [ -r "$Z" ] || abort "E3003: no readable zip with super.img (ZIPFILE='${ZIPFILE:-}')."
 ZIPFILE="$Z"; export ZIPFILE
 say "zip $Z ($(stat -c%s "$Z" 2>/dev/null) bytes)"
-
-for t in unzip dd sha256sum; do
+for t in unzip dd sha256sum od awk stat head cut readlink; do
   command -v "$t" >/dev/null 2>&1 || abort "E3005: $t is missing from this recovery."
 done
 
-# ------------------------------------------------------------ 3. the backup
-BK=/sdcard/HyperOS4-backup
-mkdir -p "$BK" 2>/dev/null || die 39 "E5000: cannot create $BK (code 39)."
-say "backup of boot and dtbo to $BK"
-dd if=/dev/block/by-name/boot of="$BK/boot.img" bs=1048576 2>>"$LOG" || die 39 "E5001: boot backup failed. Nothing was written (code 39)."
-dd if=/dev/block/by-name/dtbo of="$BK/dtbo.img" bs=1048576 2>>"$LOG" || die 39 "E5002: dtbo backup failed. Nothing was written (code 39)."
-say "backup done"
+# 3. pre-write check of boot/dtbo entries, bounds, fingerprints and sources
+BSZ=$(unzip -l "$Z" boot.img 2>/dev/null | awk '$4=="boot.img"{print $1; exit}')
+DSZ=$(unzip -l "$Z" dtbo.img 2>/dev/null | awk '$4=="dtbo.img"{print $1; exit}')
+[ -n "${BSZ:-}" ] && [ "${BSZ:-0}" -gt 0 ] || abort "E1001: boot.img is not in the zip. Nothing was written."
+[ -n "${DSZ:-}" ] && [ "${DSZ:-0}" -gt 0 ] || abort "E1002: dtbo.img is not in the zip. Nothing was written."
+[ "$BSZ" -le 61865984 ] || die 44 "boot.img is $BSZ bytes, over the 61865984-byte boot partition; nothing written (code 44)"
+[ "$DSZ" -le 8388608 ] || die 44 "dtbo.img is $DSZ bytes, over the 8388608-byte dtbo partition; nothing written (code 44)"
 
-# --------------------------------------------- 4. the size of super, first
+WANT_B=$(unzip -p "$Z" images.sha256 2>/dev/null | awk '$3=="boot.img"{print $1; exit}')
+WANT_D=$(unzip -p "$Z" images.sha256 2>/dev/null | awk '$3=="dtbo.img"{print $1; exit}')
+[ -n "${WANT_B:-}" ] || die 41 "no fingerprint for boot.img in images.sha256; nothing written (code 41)"
+[ -n "${WANT_D:-}" ] || die 41 "no fingerprint for dtbo.img in images.sha256; nothing written (code 41)"
+SRC_B=$(unzip -p "$Z" boot.img | sha256sum | cut -d' ' -f1)
+[ "$SRC_B" = "$WANT_B" ] || die 37 "boot.img in the zip has sha256 $SRC_B, want $WANT_B before any write (code 37)"
+SRC_D=$(unzip -p "$Z" dtbo.img | sha256sum | cut -d' ' -f1)
+[ "$SRC_D" = "$WANT_D" ] || die 37 "dtbo.img in the zip has sha256 $SRC_D, want $WANT_D before any write (code 37)"
+say "pre-write ok: boot $BSZ bytes, dtbo $DSZ bytes, hashes $SRC_B / $SRC_D"
+
+# 4. FLASH-INFO.txt, real super partition and liblp table (codes 10 to 15)
 say "running check-super.sh"
 CHK=$(unzip -p "$Z" check-super.sh 2>>"$LOG") \
   || abort "E1002: check-super.sh is not in the zip. Nothing was written."
-sh -c "$CHK" >>"$LOG" 2>&1 \
-  || abort "E1002: the super partition is too small for this image, or its size cannot be read. Nothing was written."
+sh -c "$CHK" >>"$LOG" 2>&1
+rc=$?
+if [ "$rc" != 0 ]; then
+  tail -3 "$LOG" | sed 's/^/  /'
+  die "$rc" "E1002: check-super.sh refused the install (code $rc). Nothing was written."
+fi
 tail -2 "$LOG" | sed 's/^/  /'
 
-# ------------------------------------------ 5. six checks, one write of super
+# 5. validate FLASH-INFO, table, source hash, back up once, write super, read back
 say "running install-logical.sh (its own log: /tmp/hyperos4-install-logical.log)"
 IL=$(unzip -p "$Z" install-logical.sh 2>>"$LOG") \
   || abort "E1100: install-logical.sh is not in the zip. Nothing was written."
 sh -c "$IL" >>"$LOG" 2>&1
 rc=$?
-[ "$rc" = 0 ] || die "$rc" "E1100: install refused or incomplete (code $rc). Read /tmp/hyperos4-install-logical.log. boot and dtbo are backed up; nothing was written after the refusal."
+if [ "$rc" != 0 ]; then
+  tail -3 "$LOG" | sed 's/^/  /'
+  die "$rc" "E1100: install refused or incomplete (code $rc). Read /tmp/hyperos4-install-logical.log; super may be partial only after code 45/46 (code $rc)."
+fi
 say "super written and read back"
 
-# --------------------------------------------------------- 6. boot and dtbo
-BSZ=$(unzip -l "$Z" boot.img 2>/dev/null | awk '$4=="boot.img"{print $1; exit}')
-DSZ=$(unzip -l "$Z" dtbo.img 2>/dev/null | awk '$4=="dtbo.img"{print $1; exit}')
-[ -n "${BSZ:-}" ] && [ "${BSZ:-0}" -gt 0 ] || abort "E1001: boot.img is not in the zip."
-[ -n "${DSZ:-}" ] && [ "${DSZ:-0}" -gt 0 ] || abort "E1001: dtbo.img is not in the zip."
-
+# 6. boot and dtbo: entries, bounds, fingerprints and source hashes were checked before any write
 say "writing boot.img ($BSZ bytes)"
 unzip -p "$Z" boot.img | dd of=/dev/block/by-name/boot bs=4194304 conv=fsync,notrunc 2>>"$LOG" || exit 36
 say "writing dtbo.img ($DSZ bytes)"
 unzip -p "$Z" dtbo.img | dd of=/dev/block/by-name/dtbo bs=4194304 conv=fsync,notrunc 2>>"$LOG" || exit 36
-
-WANT_B=$(unzip -p "$Z" images.sha256 2>/dev/null | awk '$3=="boot.img"{print $1; exit}')
-WANT_D=$(unzip -p "$Z" images.sha256 2>/dev/null | awk '$3=="dtbo.img"{print $1; exit}')
-[ -n "${WANT_B:-}" ] || die 41 "no fingerprint for boot.img in images.sha256 (code 41)"
-[ -n "${WANT_D:-}" ] || die 41 "no fingerprint for dtbo.img in images.sha256 (code 41)"
 
 GOT_B=$(dd if=/dev/block/by-name/boot bs=1048576 count=$(( (BSZ + 1048575) / 1048576 )) 2>/dev/null | head -c "$BSZ" | sha256sum | cut -d' ' -f1)
 [ "$GOT_B" = "$WANT_B" ] || die 37 "boot: read back $GOT_B, want $WANT_B (code 37)"

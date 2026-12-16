@@ -5,26 +5,25 @@ This guide describes the TWRP shell zip for the Galaxy S20 `x1s`
 **`for x1s by tt:@flobrg59`**. Full release record:
 [`docs/RELEASE-HYPEROS4.md`](RELEASE-HYPEROS4.md).
 
-> **Publication status.** The final zip is rebuilt after the
-> `fixes/refusals` branch (BPF refusal fix) is merged into `main`. The size,
-> hashes and audit count in section 1 are the 15 December 2026 candidate
-> values and **must be updated after the final rebuild**. The download link
-> is written to `reports/release-url-hyperos4.txt` only after the final zip
-> passes [`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md).
-> Confirmation of the install and first boot on a physical phone is expected
-> before publication; the phone steps below are the confirmation plan.
+> **Publication status.** Published on 16 December 2026 as GitHub release
+> [`v1-hyperos4`](https://github.com/camzzz67/hyperos4-s20/releases/tag/v1-hyperos4)
+> and on GoFile: <https://gofile.io/d/TjKWW67I>. This is the rebuilt zip whose installer
+> chain is aligned on `originos7-s20`: `check-super.sh` and
+> `install-logical.sh` validate `FLASH-INFO.txt`, the real `super` partition
+> and the liblp table before any write. Phone confirmation on a physical `x1s`
+> has not been done; the phone steps below are the confirmation plan.
 
 ## 1. Package
 
-| Item | Value — update after final rebuild |
+| Item | Value |
 |---|---:|
 | File | `work/HyperOS4-S20.zip` |
-| Size | 9 437 106 597 bytes |
-| SHA-256 | `1f46330e07387d35a8e26d3934dd4586b39e7fd4b410bedd9bd7cc7c25e547d1` |
-| MD5 | `6312b09a57187a939945e5efd564cdf7` |
-| Audit | PASS, 29 checks (candidate) |
+| Size | 9 437 111 920 bytes |
+| SHA-256 | `4340add8de227fb645f3843c4cb20014dfed88cef8929a2e7b28be31a0706be7` |
+| MD5 | `bdd0963c15e17ffd1e2d6d8279bc72c3` |
+| Audit | PASS, 36 checks, 0 blocking problems |
 
-Use the final values published on the release page, or compute them yourself:
+Use the values above, or compute them yourself:
 
 ```sh
 sha256sum HyperOS4-S20.zip
@@ -34,8 +33,8 @@ md5sum HyperOS4-S20.zip
 Supported phone: Samsung Galaxy S20 `x1s` — SM-G980F and SM-G981B.
 Another model or device is refused by the installer with code 3.
 
-The installer needs a TWRP recovery that provides `unzip`, `dd`, `sha256sum`
-and `blockdev` (or the equivalent block-size sysfs entry). The reference S20
+The installer needs a TWRP recovery that provides `unzip`, `dd`, `sha256sum`,
+`od`, `awk`, `stat` and `blockdev` (or the equivalent block-size sysfs entry). The reference S20
 uses TWRP ArtisanROM 3.7.1_12. The installer never runs `lpmake` on the
 phone.
 
@@ -67,11 +66,15 @@ What the zip writes:
 - `boot.img` to `/dev/block/by-name/boot`;
 - `dtbo.img` to `/dev/block/by-name/dtbo`.
 
-Before the first write, it backs up the current `boot` and `dtbo` to
-`/sdcard/HyperOS4-backup/`. It does **not** write `vbmeta`, `metadata`,
-`userdata`, bootloader, recovery, modem or EFS, and it does not format data.
-The backup of `boot` and `dtbo` belongs to the previous ROM; keep a copy on a
-microSD card or computer.
+Before the first write, it checks `FLASH-INFO.txt`, the real `super`
+partition, the liblp table of `super.img`, the `boot`/`dtbo` entry bounds and
+the source SHA-256 of `super.img`, `boot.img` and `dtbo.img`. It then backs up
+the current `boot` and `dtbo` once to `/sdcard/HyperOS4-backup/` (fallback
+`/tmp/HyperOS4-backup` only when `/sdcard` is not mounted). It does **not**
+write `vbmeta`, `metadata`, `userdata`, bootloader, recovery, modem or EFS,
+and it does not format data. The backup of `boot` and `dtbo` belongs to the
+previous ROM; keep a copy on a microSD card or computer (a `/tmp` fallback is
+lost on reboot).
 
 ## 3. Install in TWRP
 
@@ -119,6 +122,9 @@ Backups written before the first partition write:
 - `/sdcard/HyperOS4-backup/dtbo.img`
 
 ## 4. If the phone bootloops on first start
+
+For exact capture commands and log interpretation, see
+[`docs/BOOT-DIAGNOSTIC.md`](BOOT-DIAGNOSTIC.md).
 
 The first boot can be long, and Format Data plus the first HyperOS start take
 time. Leave the phone on the charger for at least 10–15 minutes before
@@ -176,58 +182,77 @@ animation:
 ## 5. What the installer checks, in order
 
 1. Phone model is SM-G980F, SM-G981B or device `x1s`.
-2. The zip is readable and has `super.img`; `unzip`, `dd` and `sha256sum`
-   are present.
-3. `boot` and `dtbo` are backed up to `/sdcard/HyperOS4-backup/`.
-4. `check-super.sh` reads the real `super` partition size and checks that it
-   is at least 9 382 658 048 bytes. The script is read from the zip and run
-   with `sh -c`; no zip entry is decompressed into `/tmp`.
-5. `install-logical.sh` checks that `/dev/block/by-name/super` is a block
-   device, reads its size, checks that `super.img` is not bigger than the
-   partition, reads the expected SHA-256 from `images.sha256`, writes
-   `super.img` once with `dd`, and reads the written bytes back by SHA-256.
-6. `update-binary` writes `boot.img` and `dtbo.img`, then reads each back and
-   compares it with `images.sha256`.
+2. The zip is readable and has `super.img`; `unzip`, `dd`, `sha256sum`, `od`,
+   `awk`, `stat` and the other shell tools are present.
+3. `update-binary` checks before any write that `boot.img` and `dtbo.img` are
+   in the zip, fit the 61,865,984-byte `boot` and 8,388,608-byte `dtbo`
+   partitions, have a line in `images.sha256`, and that their source SHA-256
+   matches that line. A failure stops with code 37/41/44 before any write.
+4. `check-super.sh` reads `FLASH-INFO.txt` from the zip and checks `FORMAT=1`,
+   `VERSION`, `SUPER_PARTITION`, `SUPER_IMAGE`, `GROUP_NAME=main`,
+   `GROUP_MAX`, `PARTITION_COUNT=6` and the six `PARTITION name size` lines.
+   It reads the real `/dev/block/by-name/super` size, the `super.img` entry
+   size and the liblp table of `super.img` (device `super`, group `main`,
+   six partition names and sizes). It returns 0 or a distinct refusal code
+   10 to 15; `update-binary` propagates that code directly. Nothing is
+   written on refusal.
+5. `install-logical.sh` repeats the `FLASH-INFO.txt`, partition and liblp
+   table checks (codes 47, 48, 49), checks the `super.img` fingerprint in
+   `images.sha256` (code 41), verifies the source SHA-256 of `super.img`
+   before writing (code 46), then backs up `boot` and `dtbo` once to
+   `/sdcard/HyperOS4-backup/` (fallback `/tmp/HyperOS4-backup` only when
+   `/sdcard` is not mounted; code 39), writes `super.img` once with `dd` and
+   reads the written bytes back by SHA-256 (codes 45 and 46).
+6. `update-binary` writes the already-checked `boot.img` and `dtbo.img`, then
+   reads each back and compares it with `images.sha256` (codes 36 and 37).
+   The scripts run with `sh -c`; no zip entry is decompressed into `/tmp`.
 
 ### Error codes
 
-`check-super.sh` uses codes 10, 11 and 12 internally; `update-binary` reports
-a refusal from it as code 3.
+Each cause has its own code. `check-super.sh` exits 10 to 15 directly and
+`update-binary` propagates those codes; they are no longer merged into code 3.
 
 | Code | Meaning | What to do |
 |---:|---|---|
 | 0 | Everything written and read back | Reboot to system |
-| 3 | Wrong model, unreadable zip, missing entry/tool, or `check-super.sh` refusal (10/11/12) | Check model and zip; copy the zip again; do not force another package; no partition was written |
+| 3 | Wrong model, unreadable zip, missing entry/tool, or missing installer script | Check model and zip; copy the zip again; do not force another package; no partition was written |
+| 10 | `super` partition smaller than `super.img` (`check-super.sh`) | Nothing written; do not retry on this phone |
+| 11 | No `/dev/block/by-name/super` (`check-super.sh`) | Nothing written; the phone or recovery does not match this package |
+| 12 | Size of `super` cannot be read (`check-super.sh`) | Nothing written; check TWRP and retry |
+| 13 | `FLASH-INFO.txt` absent, invalid, unsupported `FORMAT`/`VERSION`, or missing/duplicate fields (`check-super.sh`) | Nothing written; use the complete published zip and verify its SHA-256 |
+| 14 | `FLASH-INFO.txt` size differs from the real partition, the zip entry or the built size, or partitions exceed `GROUP_MAX` (`check-super.sh`) | Nothing written; the zip or phone does not match; verify the published SHA-256 |
+| 15 | liblp table missing or differs from `FLASH-INFO.txt` (device, group, count, names or sizes) (`check-super.sh`) | Nothing written; the super image is not the expected table; verify the published SHA-256 |
 | 30 | Logical partition missing from the super table (per-image route) | Use the full zip with `super.img`; report the log |
 | 31 | `dm` device exists but its name is not the expected one (reserved) | Stop; check TWRP and the log |
 | 32 | Partition path is not a block device | Stop; check TWRP and the log |
 | 33 | Partition size cannot be read | Stop; check TWRP and the log |
 | 34 | Logical image missing from the zip or empty (per-image route) | Use the complete zip |
 | 35 | Logical image bigger than its partition (per-image route) | Use the matching zip; do not write |
-| 36 | `dd` failed while writing a partition (`super`, `boot` or `dtbo`) | Check storage and retry; see recovery in section 4/6 |
-| 37 | Readback SHA-256 differs (`super`, `boot` or `dtbo`; or a logical partition in the per-image route) | Do not boot; restore from backup or stock firmware |
+| 36 | `dd` failed while writing a partition (`super`, `boot` or `dtbo`) | Check storage; for `super` do not boot and restore; for `boot`/`dtbo` restore from backup |
+| 37 | Source or readback SHA-256 differs (`boot`/`dtbo` before write; per-image; or readback after write) | Before write nothing was written; after a readback mismatch do not boot and restore from backup or stock firmware |
 | 38 | Zeroing a partition tail failed (per-image route) | Stop and restore |
 | 39 | `boot`/`dtbo` backup failed; nothing was written | Free space on `/sdcard`, check storage; no partition was changed |
 | 40 | Zip path not set or not readable | Use TWRP Install or set a readable zip path |
-| 41 | `images.sha256` has no fingerprint for an image | Use the complete zip; check the log before rebooting |
-| 42 | No `super` partition or not a block device | Stop; the phone does not match this package |
-| 43 | `super` size cannot be read | Stop; check TWRP and the log |
-| 44 | `super.img` is bigger than the `super` partition | Nothing was written; do not retry on this phone |
+| 41 | `images.sha256` has no fingerprint for an image | Nothing written; use the complete zip and verify its SHA-256 |
+| 42 | No `super` partition or not a block device | Nothing written; the phone does not match this package |
+| 43 | `super` size cannot be read | Nothing written; check TWRP and the log |
+| 44 | `super`, `boot` or `dtbo` image bigger than its partition | Nothing written; do not retry on this phone |
 | 45 | Writing `super.img` failed | Do not boot; restore `super` |
-| 46 | Readback of `super` differs from `images.sha256` | Do not boot; restore `super` |
-
-`check-super.sh` internal codes: 10 = real `super` partition is smaller than
-`super.img`, 11 = no `/dev/block/by-name/super`, 12 = size of `super` cannot
-be read. All three become code 3 in `update-binary` before any write.
+| 46 | `super.img` source SHA-256 differs before write, or readback differs after write | Source mismatch: nothing written. Readback mismatch: do not boot; restore `super` |
+| 47 | `FLASH-INFO.txt` absent, invalid or inconsistent in `install-logical.sh` | Nothing written; use the complete published zip and verify its SHA-256 |
+| 48 | `FLASH-INFO.txt` super sizes differ from the real partition or zip in `install-logical.sh` | Nothing written; verify the published SHA-256 |
+| 49 | liblp table missing or differs from `FLASH-INFO.txt` in `install-logical.sh` | Nothing written; verify the published SHA-256 |
 
 ## 6. Recovery and restoration
 
 ### 6.1 What the installer backs up
 
-The installer backs up `boot` and `dtbo` before any write. It does not back
-up `super` or `userdata`. Formatting data in TWRP erases `/sdcard`,
-including `/sdcard/HyperOS4-backup`. Keep a copy of the backups and the zip
-on a microSD card or computer.
+The installer backs up `boot` and `dtbo` once, before any partition write.
+The folder is `/sdcard/HyperOS4-backup/`; it falls back to
+`/tmp/HyperOS4-backup/` only when `/sdcard` is not mounted (a `/tmp` backup is
+lost on reboot). It does not back up `super` or `userdata`. Formatting data in
+TWRP erases `/sdcard`, including `/sdcard/HyperOS4-backup`. Keep a copy of
+the backups and the zip on a microSD card or computer.
 
 ### 6.2 Restore `boot` or `dtbo`
 
@@ -287,17 +312,20 @@ firmware is the recovery path; `restore-v1.0.0` does not repair the GPT.
 
 ### 6.5 Failure cases
 
-- **Code 3, 39 or 44 before the super write:** no partition was replaced;
-  only the backup folder may exist. Fix the cause and retry, or reboot the
-  previous system.
-- **Code 42 or 43 in the super route:** no super write occurred; check TWRP
-  and the phone model.
-- **Code 45 or 46:** the `super` write or its readback failed. Do not boot
-  that state. Restore `super` from `restore-v1.0.0` plus a ROM zip, your own
-  raw `super` backup, or stock firmware with Odin.
-- **Code 36, 37 or 41 after `super` was written:** in the super route,
-  `install-logical.sh` writes `super` before `update-binary` writes `boot`
-  and `dtbo`. `super` may already hold HyperOS. Restore `boot`/`dtbo` from
+- **Code 3, 10–15, 39, 41, 42, 43, 44, 47–49 before any write:** no partition
+  was replaced; only the backup folder may exist (if the backup step ran).
+  Fix the cause and retry, or reboot the previous system.
+- **Code 37 before write (source SHA-256 of `boot`/`dtbo`):** nothing was
+  written; verify the published zip SHA-256 and use a complete copy.
+- **Code 45:** the `super` write failed and `super` may be partial. Do not
+  boot; restore `super` from `restore-v1.0.0` plus a ROM zip, your own raw
+  `super` backup, or stock firmware with Odin.
+- **Code 46:** source SHA-256 mismatch occurs before any write (nothing
+  written). Readback mismatch occurs after writing `super`; do not boot and
+  restore `super` as above.
+- **Code 36 or 37 after `super` was written:** `install-logical.sh` writes
+  and verifies `super` before `update-binary` writes `boot` and `dtbo`.
+  `super` may already hold HyperOS. Restore `boot`/`dtbo` from
   `/sdcard/HyperOS4-backup/` and either reflash the zip or restore `super`
   from a ROM zip / `restore-v1.0.0` / stock firmware.
 - **Per-image route codes 30–38:** these apply only when the zip carries the

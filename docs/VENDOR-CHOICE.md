@@ -220,8 +220,8 @@ afterwards.
 
 | Output | Size (bytes) | SHA-256 |
 |---|---:|---|
-| `Image` (Linux `4.19.325-cip126-st10`, clang 14.0.6) | 43 507 728 | `8580e5e3e56efbad95c79c3aa645e0cf3ff6f78df3dcf867c41f6472c718dd5d` |
-| `boot-hyos990-x1s.img` (repacked from the LineageOS 20261211 `x1s` boot; fstab rebuilt in `docs/SETTINGS.md`) | 46 051 328 | `2f549088d391af0d954aef63cd1fc82a99fd6694bcbbbfadb0dd950dda298daa` |
+| `Image` (Linux `4.19.325-cip126-st10`, clang 14.0.6) | 43 507 728 | `126f1526cdd48e8f6ccf54cfabc9f1cf12ec78ac3f62ea55dfd1f727f4355d08` |
+| `boot-hyos990-x1s.img` (repacked from the LineageOS 20261211 `x1s` boot; fstab rebuilt in `docs/SETTINGS.md`) | 46 051 328 | `f8e23cd9e0f8e5cfe6705965f888321f604a25539197a8b40c6fc4163396ba56` |
 
 `System.map` contains `__arm64_sys_epoll_pwait2`
 (`ffffff8008352670 T __arm64_sys_epoll_pwait2`). Boot verification of

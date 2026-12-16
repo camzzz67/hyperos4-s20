@@ -15,20 +15,24 @@ the Xiaomi base is new.
 | OTA fetch | `hw/vivo/fetch-vivo.sh` | `tools/ota/fetch-ota.sh` | The vivo script fetched only `payload.bin` by ranges with vivo constants. The Xiaomi file is fetched whole, checked by size and SHA256, then `payload.bin` is extracted and checked by size and SHA256. The Xiaomi CDN throttles one connection, so a multi-connection downloader is faster; both paths give the same checked file. |
 | Super builder | `ci/make-super.sh` | `tools/super/make-super.sh` | Same `lpmake` table: device 9 437 184 000 bytes, 52 MiB margin, 1 MiB rounding, group `main` = device − 2 MiB, metadata 65 536 bytes, 2 slots, table read back with `lp-read.py`. The vivo-only steps are removed (`system_ext` rebuilt with `sudo mkfs.erofs`, the empty `vendor_dlkm` sixth partition). Default parts: `system system_ext product vendor odm`; `PARTS` adds `mi_ext` when the port keeps it. |
 | liblp reader | `tools/super/lp-read.py` | `tools/super/lp-read.py` | Unchanged; provenance line added. |
-| TWRP installer | `assets/update-binary`, `assets/install-logical.sh`, `assets/check-super.sh` | `assets/` (same names) | Shell route only: `update-binary` is a `/sbin/sh` script and `updater-script` is a stub (no edify route). Model check accepts only `SM-G981B` and `x1s` (the reference also accepted `SM-G980F`). Backup folder `/sdcard/HyperOS4-backup`; logs `/tmp/hyperos4-update-binary.log` and `/tmp/hyperos4-install-logical.log`; banner and messages say HyperOS 4. All checks and codes 30–46 are unchanged. |
+| TWRP installer | `assets/update-binary`, `assets/install-logical.sh`, `assets/check-super.sh` | `assets/` (same names) | Shell route only: `update-binary` is a `/sbin/sh` script and `updater-script` is a stub (no edify route). Model check accepts `SM-G980F`, `SM-G981B` and `x1s`. Backup folder `/sdcard/HyperOS4-backup` once (fallback `/tmp/HyperOS4-backup` only when `/sdcard` is not mounted); logs `/tmp/hyperos4-update-binary.log` and `/tmp/hyperos4-install-logical.log`; banner and messages say HyperOS 4. Installer chain aligned on `originos7-s20`: `FLASH-INFO.txt` is machine-readable, `check-super.sh` validates format/version/sizes/real partition/liblp table with codes 10–15, `install-logical.sh` validates FLASH-INFO/table and source SHA-256 before write with codes 40–49, and `update-binary` prechecks `boot`/`dtbo` bounds/fingerprints/source hashes before any write. |
 | Zip audit | `tools/audit/audit-zip.sh`, `devices.conf`, `deep-scan.py`, `selftest.sh` | `tools/audit/` (same names) | Same rules and exit style. Usage names changed to `HyperOS4-S20.zip`. The simulator step (`simulate-write.sh`) is not carried: the published zip is a shell zip and the simulator read the edify script. `selftest.sh` passes on the adapted audit. |
 
-## What is not reused yet
+## What is not reused from `originos7-s20`
 
-These parts of `originos7-s20` are specific to vivo or not needed to measure
-the Xiaomi source, and are future work for this repository:
+- vivo-specific service neutralisation lists, vivo debloat/size-cut lists and
+  vivo RIL/IMS patches (not applicable to HyperOS on Exynos 990);
+- MindTheGapps injection (the Global HyperOS `product` image already carries
+  Google Mobile Services and the Play Store).
+- The `simulate-write.sh` edify simulator (this release is a shell zip; the
+  installer itself now checks `FLASH-INFO.txt`, the real partition and the
+  liblp table before any write).
 
-- kernel sources and build scripts (the pinned 4.19 boot image itself is a
-  known artifact: 44 994 560 bytes, SHA256 `3521f615…3652`);
-- vivo service neutralisation lists, vivo debloat and size-cut lists;
-- display (HIDL composer), camera, fingerprint, IMS/telephony patches;
-- MindTheGapps injection, Magisk/APatch/KernelSU boot patches;
-- install guides FR/EN/ES, release pipeline and CI.
+The kernel source and HyOS990 patches, vendor HAL fixes, settings/branding
+overlays, install guides, release pipeline and zip audit are now implemented
+in this repository; see [`docs/FIXES.md`](FIXES.md),
+[`docs/SETTINGS.md`](SETTINGS.md) and
+[`docs/RELEASE-HYPEROS4.md`](RELEASE-HYPEROS4.md).
 
 ## Target pipeline
 

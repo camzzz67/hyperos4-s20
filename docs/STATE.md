@@ -25,7 +25,7 @@ Android 11 vendor is a secondary, unproven path. See
   TWRP shell installer scripts, zip audit and its selftest.
 - Reproducible build inputs and raw images were removed on 15 December 2026
 to keep disk space free for the LineageOS-based build.
-- No release. The proprietary source files are not stored in the repository.
+- Release `v1-hyperos4` is published (16 December 2026, rebuilt installer); the proprietary source files are not stored in the repository.
 
 ## 2. Fixed sizes of the phone
 
@@ -68,10 +68,14 @@ From `docs/DEVICE.md` (`originos7-s20`, same phone):
 
 ## 5. What is not established
 
-- No built `system`/`product`/`super` image, no TWRP zip, no release.
+- Built images, a TWRP zip and release `v1-hyperos4` exist; the zip uses the
+  harmonized installer chain documented in `docs/INSTALL.md`.
 - No boot on a phone has been observed; no claim is made in either direction.
-- The exact compile of the `30.0.cil` mapping against the HyperOS policy is
-  not done here; it is the next step.
-- The source of the Settings "OS version" row in HyperOS 4 is located in
-  `system_ext/priv-app/Settings/Settings.apk` but its exact string/property
-  has not been patched or validated.
+- Hardware and radio behaviour on `x1s` (display, touch, Wi-Fi, Bluetooth,
+  calls/SMS/data, VoLTE/VoWiFi, audio, cameras, fingerprint, GPS, NFC,
+  sensors, encryption and reboot stability) remains to be confirmed on a
+  physical phone.
+- Google services (Play Store sign-in, Play Integrity, Widevine) and the
+  Settings > About phone display remain to be confirmed on a physical phone;
+  the static checks for branding and settings are in `docs/SETTINGS.md` and
+  `docs/FIXES.md`.

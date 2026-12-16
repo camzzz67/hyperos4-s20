@@ -108,7 +108,7 @@ Full detail in [`docs/OBSTACLES.md`](docs/OBSTACLES.md):
 | OTA fetch | `hw/vivo/fetch-vivo.sh` | `tools/ota/fetch-ota.sh` | Xiaomi URL, full-zip download with size + SHA256 checks, payload extraction + SHA256 check |
 | `super` builder | `ci/make-super.sh` | `tools/super/make-super.sh` | Five HyperOS/Samsung parts instead of the vivo six; vivo-only rebuild steps removed |
 | liblp reader | `tools/super/lp-read.py` | `tools/super/lp-read.py` | Unchanged |
-| TWRP installer | `assets/` | `assets/` | Shell route only; SM-G981B + x1s model check; HyperOS names, backup folder and logs; codes 30–46 kept |
+| TWRP installer | `assets/` | `assets/` | Shell route only; SM-G980F / SM-G981B / x1s model check; HyperOS names, single backup folder `/sdcard/HyperOS4-backup` with `/tmp` fallback, logs; installer chain aligned on `originos7-s20` (`FLASH-INFO.txt`, pre-write FLASH-INFO/partition/liblp checks, source SHA-256 checks, codes 0/3/10–15/30–49) |
 | Zip audit | `tools/audit/` | `tools/audit/` | Same rules and device sizes; usage names; selftest without the edify simulator |
 
 ## Checks run on 15 December 2026
@@ -124,7 +124,7 @@ Full detail in [`docs/OBSTACLES.md`](docs/OBSTACLES.md):
 | `tools/audit/selftest.sh` | PASS: safe fake zip accepted, unsafe and oversized fake zips refused |
 | Syntax (`bash -n`, `py_compile`) | No error |
 
-No ROM zip exists yet; no boot on a phone is established.
+The ROM zip is published as release `v1-hyperos4`; no boot on a phone has been observed.
 
 ## Repository layout
 
@@ -134,6 +134,7 @@ No ROM zip exists yet; no boot on a phone is established.
 | [`docs/DEVICE.md`](docs/DEVICE.md) | S20 `x1s` partition sizes, factory vendor/odm, vendor interface, kernel facts |
 | [`docs/PORT.md`](docs/PORT.md) | What is reused from `originos7-s20`, what changes for HyperOS, target pipeline |
 | [`docs/OBSTACLES.md`](docs/OBSTACLES.md) | First real obstacles for the next phases |
+| [`docs/BOOT-DIAGNOSTIC.md`](docs/BOOT-DIAGNOSTIC.md) | First-boot capture commands, bootloop logs and failure meanings |
 | [`docs/STATE.md`](docs/STATE.md) | State of the repository, controls and their result |
 | [`docs/BASE-DECISION.md`](docs/BASE-DECISION.md) | Base decision: LineageOS 24.0 vendor and kernel with HyOS990 adaptations |
 | [`tools/ota/`](tools/ota/) | Xiaomi OTA fetch and payload reader |
@@ -142,9 +143,9 @@ No ROM zip exists yet; no boot on a phone is established.
 | [`assets/`](assets/) | TWRP shell installer files (`update-binary`, `install-logical.sh`, `check-super.sh`, `updater-script`) |
 | [`CREDITS.md`](CREDITS.md), [`THIRD-PARTY.md`](THIRD-PARTY.md) | Sources, provenance and licences |
 
-## Planned for the ROM (not built in this round)
+## Published ROM and remaining phone checks
 
-Flashable TWRP ROM with the maximum of working features, flagship experience
+The published `v1-hyperos4` zip brings the TWRP ROM with the maximum of working features, flagship experience
 (blur, 120 Hz, fast animations), Play Store and Google services, root options
 (KernelSU, Magisk, APatch, ReSukiSU), minimal debloat, Settings > About phone
 showing `for x1s by tt:@flobrg59`, FR/EN/ES install guides, and every source
