@@ -79,7 +79,7 @@ VNDK 30 APEX is absent (`system_ext` has `vndk.v34.apex` only).
 | Kernel IKCONFIG and modules (section 10) | 2 109 `=y`, 0 `=m`, 3 360 not set; no `.ko` in ramdisk/vendor; module support compiled but unused |
 | SELinux and AVB/dm-verity static proof (section 11) | PASS statically: policy hashes match, 0 missing context types, init transition and `vendor_init` present; fstabs have no avb/verity flags; `boot.img` has no AVB footer; phone vbmeta flags=3 is unproven (only HyOS990 S20+ notes; no S20 raw dump in HyperOS/originos7); no rebuild |
 | `/data` metadata-encryption static proof (section 12) | PASS statically: fstab options valid (v2), kernel `DM_DEFAULT_KEY`/FBE/FMP, `vold`/`keystore2`/keymaster 4.0/TEEGRIS and format tools present; first-boot path complete for wiped/empty `/data` or empty f2fs; no missing component; no rebuild |
-| GoFile China link recheck (16 Dec 2026) | TCP 443 timeout to `gofile.io`, `api.gofile.io`, `upload.gofile.io`; no HTTP response or second SHA-256; release body still carries link and hashes |
+| GoFile China streaming recheck (16 Dec 2026) | PASS (Range, no disk): 9 424 530 667 bytes, SHA-256 `6b6e457a…2f5e14`, central dir/small CRC match v2 zip/repo; `reports/VERDICT-FIRST-BOOT.md` |
 
 The `verify-zip.sh` pass uses the published `DOWNLOAD.md`, `ZIP-CHINA.txt` and
 release pages carrying the v2 numbers. The internal `FLASH-INFO.txt` version
@@ -200,8 +200,8 @@ fs_mgr `157112fcbaa00b6e84c63146cfde249c56cd652c` (`libfstab/fstab.cpp`,
   `insmod`/`modprobe`. Built-in options cover EROFS, DM, EXT4/F2FS, SELinux,
   overlay, UFS/USB/display/touch/audio/camera/Wi-Fi/Bluetooth/NFC/sensors/
   charger/modem. Hardware probe and firmware loading remain phone-only tests.
-- **Publication recheck:** GoFile China link timed out on TCP 443; no second
-  download/hash; release body still carries the link and hashes.
+- **Publication recheck:** GoFile China link streams by HTTP Range; full
+  SHA-256 matches (section 12 / `reports/VERDICT-FIRST-BOOT.md`).
 
 ## 11. Static proof: SELinux, AVB/dm-verity, boot log kit (16 Dec 2026)
 
@@ -345,4 +345,4 @@ No phone. Sources: China system/system_ext (v2), vendor fstab/init/`build.prop`/
 - **Kernel:** `BLK_INLINE_ENCRYPTION`+`_FALLBACK`, `FS_ENCRYPTION`+`_ALGS`+`_INLINE_CRYPT`, `EXT4/F2FS_FS_ENCRYPTION`, `DM_DEFAULT_KEY`, `DM_CRYPT`, `DM_USER`, `CRYPTO_XTS/AES/GCM`, `SCSI_UFS_EXYNOS_FMP`, `SCSI_UFS_CRYPTO`, `EXYNOS_FMP`, `TEEGRIS_VERSION=4`, `TZDEV`, `TZIRS` `=y`; unset `CONFIG_ICE`/`ADIANTUM` is normal (Exynos FMP, `aes-xts-plain64`).
 - **Tools/services:** `mke2fs`, `e2fsdroid`, `make_f2fs`, `fsck.f2fs`, `vold`, `keystore2` exist; all NEEDED libs resolve; vendor `build.prop` forces options version 2 and `metadata_init_delete_all_keys.enabled=true`; keymaster 4.0 HIDL, TEEGRIS `tzdaemon`/`tzts_daemon`, `/dev/tzdev` `0666`, `libkm_compat*` exist; `qseecom` absent is normal Exynos. `libcryptfs_hw` is only `DT_NEEDED` (no caller); raw key (`KeyType::kRaw`) needs no QTI `cryptfshw`.
 - **First boot:** formattable `/metadata` is skipped by first stage and formatted by `fs_mgr_mount_all` (`mke2fs -t ext4`, `e2fsdroid -e`) if wiped; `late-fs` runs `class_start early_hal` (keystore2/keymaster) before vendor `mount_all --late` (rc in `/vendor/etc/init`, no `hw/`). Wiped/empty `/data` -> `vdc cryptfs encryptFstab shouldFormat=true`; empty valid f2fs -> raw mount then `shouldFormat=false` + `encrypt_inplace`. Options v2 -> 64-byte raw `aes-xts-plain64`; key in `/metadata/vold/metadata_encryption/key` via `Keystore` (Keymaster wrapper); dm `userdata` `dm-default-key`, format/encrypt, `fs_mgr_do_mount`, `ro.crypto.metadata.enabled=true`. HyOS990 reports S20+ first encrypted boot (`AGENTS.md` 225-242, `docs/virtual-ab.md` 220-239).
-- **Verdict:** **proven statically**: no missing image component; path complete for wiped/empty `/data` or empty f2fs. **Not proven:** S20 runtime (TEEGRIS/keymaster, keystore2 keygen, dm-default-key, fsck, SELinux), actual `/metadata`/`/data` state (non-zero non-ext4 `/metadata` is not formatted), vbmeta bytes. No blocking defect; **no zip rebuilt**.
+- **Verdict:** **proven statically**: no missing image component; path complete for wiped/empty `/data` or empty f2fs. **Not proven:** S20 runtime (TEEGRIS/keymaster, keystore2 keygen, dm-default-key, fsck, SELinux), actual `/metadata`/`/data` state (non-ext4 `/metadata` is only formatted if wiped), vbmeta bytes. No blocking defect; **no zip rebuilt**.
