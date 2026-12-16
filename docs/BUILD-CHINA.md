@@ -428,5 +428,5 @@ source tree, old kernel build tree, build artifact duplicates) were removed.
 Final artifacts kept: `work/HyperOS4-S20.zip` (9,424,524,211 B),
 `work/out/*.img`, `work/out/boot-hyos990-x1s.img`, `work/out/Image`,
 `work/los/dtbo.img`, and small logs in `work/china/meta/`. Remaining disk
-space at the end of the work: **44 GiB free** on the `/workspace` filesystem
-(`df -BG .`: 99 GiB total, 55 GiB used, 44 GiB available).
+space at the end of the work: **35 GiB free** on the `/workspace` filesystem
+(`df -BG .`: 99 GiB total, 64 GiB used, 35 GiB available).
