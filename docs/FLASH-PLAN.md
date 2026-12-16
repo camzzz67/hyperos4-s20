@@ -387,7 +387,7 @@ SHA-256 `4340add8…`, MD5 `bdd0963c…`. Do not edit an archived zip or its
 
 ## 7. Static boot check before the first start (16 December 2026)
 
-Detailed measurements are in [`docs/STATE.md`](STATE.md), section 9.
+Detailed measurements are in [`docs/STATE.md`](STATE.md), sections 9 and 10.
 
 - **Boot image:** header v2, Linux `4.19.325-cip126-st10` kernel from
   LineageOS 24 with HyOS patches, 46 051 328 bytes, identical boot config in
@@ -399,6 +399,23 @@ Detailed measurements are in [`docs/STATE.md`](STATE.md), section 9.
   read-only partitions in group `main`; no `_a`/`_b` suffix. All six EROFS
   images have `feature_incompat=0x0`, so they do not have the incompatible
   feature that blocked OriginOS v9 on 4.19.
+- **Fstab path (static proof, 16 December 2026):** Android 17
+  `FirstStageMount::Create()` calls `ReadDefaultFstab()` -> `GetFstabPath()`,
+  which checks `/odm/etc/fstab.`, `/vendor/etc/fstab.`, then
+  `/system/etc/fstab.`. The boot ramdisk has only
+  `/system/etc/fstab.exynos990`, and DTB bootargs set
+  `androidboot.hardware=exynos990`, so first stage reads that six-row ramdisk
+  fstab (not the vendor one). Vendor init later runs `mount_all
+  /vendor/etc/fstab.exynos990`, but `fs_mgr_mount_all()` skips every
+  `first_stage_mount` row; the absent `odm` and `mi_ext` rows in the vendor
+  fstab are never visited and nothing unmounts them. No vendor fstab change
+  or image rebuild was made.
+- **Drivers (static proof, 16 December 2026):** IKCONFIG extracted from the
+  boot kernel has 2 109 `=y` options and 0 `=m`; the ramdisk and vendor tree
+  contain no `.ko` files and no init script calls `insmod`/`modprobe`. Key
+  display, touch, UFS, USB, audio, camera, Wi-Fi/Bluetooth, NFC, sensor,
+  charger and modem drivers are built in. The build does not expect `.ko`
+  modules from vendor; hardware probe and runtime behaviour remain unproven.
 - **Unlike OriginOS v9:** the ramdisk `init` is Android 17 with the
   `first_stage_mount`/`switch_root` code path, not an Android 11 `init` that
   switches to a flat `system` image.
@@ -412,8 +429,10 @@ Detailed measurements are in [`docs/STATE.md`](STATE.md), section 9.
   vendor reference; HyOS symbols are present. Runtime enforcement is still
   untested.
 - **Still to prove on a real phone:** first-stage creation and mount of all
-  six logical partitions; Android 17 `init` starting from this `boot.img`
-  with no `vendor_boot`/`init_boot`; drivers built into the LineageOS kernel
-  (no `.ko` in vendor); vendor fstab has only four entries while the ramdisk
-  fstab has six; runtime SELinux/AVB; display, touch, storage, radio, audio,
-  cameras, fingerprint, Wi-Fi, Bluetooth, calls/data and reboot stability.
+  six logical partitions from the real `super`; Android 17 `init` starting
+  from this `boot.img` with no `vendor_boot`/`init_boot`; runtime
+  SELinux/AVB; display, touch, storage, radio, audio, cameras, fingerprint,
+  Wi-Fi, Bluetooth, calls/data and reboot stability. The vendor/ramdisk
+  fstab difference and the built-in driver configuration are no longer open
+  static questions (section 10 of `STATE.md`); their runtime behaviour is
+  still untested.
