@@ -162,7 +162,7 @@ parents `f191be803deb816ef6b4a4c08e4aef892f083908` and
 | 10 | `super` partition smaller than `super.img` |
 | 11 | no `/dev/block/by-name/super` |
 | 12 | size of `super` unreadable |
-| 13 | `FLASH-INFO.txt` absent, invalid, unsupported `FORMAT`/`VERSION`, or missing/duplicate fields (including boot/dtbo fields) |
+| 13 | `FLASH-INFO.txt` absent, invalid, unsupported `FORMAT`/`VERSION`, or missing/duplicate fields (including boot/dtbo fields). On this published release, code `13` can also be the old 32-bit shell comparison: `product=5522849792` becomes negative and prints `super size check: FLASH-INFO PARTITION product is zero`. |
 | 14 | a `super` size in `FLASH-INFO.txt` differs from the real partition, the zip entry or `EXPECTED`, or the partition sizes exceed `GROUP_MAX` |
 | 15 | liblp table missing or differs from `FLASH-INFO.txt` (device, group, count, names or sizes) |
 | 16 | no `/dev/block/by-name/boot` |
@@ -178,6 +178,17 @@ in [`docs/INSTALL.md`](INSTALL.md). On this build `check-super.sh` was also
 tested on a bench with sparse fake partitions: rc 0 for matching sizes, rc 16
 and 19 when boot/dtbo are absent, rc 18 and 21 when boot/dtbo are one byte
 too small.
+
+> **Known issue fixed after publication (code 13).** The published
+> `v1-hyperos4-china` zip contains the old `check-super.sh` and old
+> `install-logical.sh`, which compare `product=5522849792` in 32-bit shell
+> arithmetic; TWRP's sh makes it negative and the installer stops with
+> `super size check: FLASH-INFO PARTITION product is zero` (code 13, and code
+> 47 in the old `install-logical.sh`). The zip and its `images.sha256` are
+> unchanged. Wait for the next build, or use the manual TWRP workaround with
+> the corrected repository scripts in section 6.1 of
+> [`docs/FLASH-PLAN.md`](FLASH-PLAN.md). That workaround does not modify the
+> zip or `images.sha256`.
 
 ## 3. What the ROM does not contain
 

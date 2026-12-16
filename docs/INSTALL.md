@@ -242,7 +242,7 @@ they are no longer merged into code 3.
 | 10 | `super` partition smaller than `super.img` (`check-super.sh`) | Nothing written; do not retry on this phone |
 | 11 | No `/dev/block/by-name/super` (`check-super.sh`) | Nothing written; the phone or recovery does not match this package |
 | 12 | Size of `super` cannot be read (`check-super.sh`) | Nothing written; check TWRP and retry |
-| 13 | `FLASH-INFO.txt` absent, invalid, unsupported `FORMAT`/`VERSION`, or missing/duplicate fields (`check-super.sh`) | Nothing written; use the complete published zip and verify its SHA-256 |
+| 13 | `FLASH-INFO.txt` absent, invalid, unsupported `FORMAT`/`VERSION`, or missing/duplicate fields (`check-super.sh`). On the published `v1-hyperos4-china`, code `13` can also be the old `check-super.sh` 32-bit comparison: `product=5522849792` becomes negative and prints `super size check: FLASH-INFO PARTITION product is zero`. | Nothing written; use the complete published zip and verify its SHA-256. For the `v1-hyperos4-china` overflow refusal, wait for the next build or use the workaround in section 6.1 of [`docs/FLASH-PLAN.md`](FLASH-PLAN.md) (does not modify the zip or `images.sha256`). |
 | 14 | `FLASH-INFO.txt` size differs from the real partition, the zip entry or the built size, or partitions exceed `GROUP_MAX` (`check-super.sh`) | Nothing written; the zip or phone does not match; verify the published SHA-256 |
 | 15 | liblp table missing or differs from `FLASH-INFO.txt` (device, group, count, names or sizes) (`check-super.sh`) | Nothing written; the super image is not the expected table; verify the published SHA-256 |
 | 16 | No `/dev/block/by-name/boot` (`check-super.sh`) | Nothing written; the phone or recovery does not match this package |
@@ -268,7 +268,7 @@ they are no longer merged into code 3.
 | 44 | `super`, `boot` or `dtbo` image bigger than its partition | Nothing written; do not retry on this phone |
 | 45 | Writing `super.img` failed | Do not boot; restore `super` |
 | 46 | `super.img` source SHA-256 differs before write, or readback differs after write | Source mismatch: nothing written. Readback mismatch: do not boot; restore `super` |
-| 47 | `FLASH-INFO.txt` absent, invalid or inconsistent in `install-logical.sh` | Nothing written; use the complete published zip and verify its SHA-256 |
+| 47 | `FLASH-INFO.txt` absent, invalid or inconsistent in `install-logical.sh`. In published `v1-hyperos4-china`, code `47` can also be the same 32-bit overflow (`FLASH-INFO PARTITION product is zero (code 47)`). | Nothing written; use the complete published zip and verify its SHA-256. For the `v1-hyperos4-china` overflow refusal, see section 6.1 of [`docs/FLASH-PLAN.md`](FLASH-PLAN.md). |
 | 48 | `FLASH-INFO.txt` super sizes differ from the real partition or zip in `install-logical.sh` | Nothing written; verify the published SHA-256 |
 | 49 | liblp table missing or differs from `FLASH-INFO.txt` in `install-logical.sh` | Nothing written; verify the published SHA-256 |
 
