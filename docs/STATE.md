@@ -5,8 +5,10 @@ Written on 15 December 2026 against the first commits of
 published zips, rebuilding the installer entries, comparing the HyperOS 4
 boot path with `At30c/HyOS990`, publishing the rebuilt zips as
 `v2-hyperos4-china` and `v2-hyperos4`, adding the static fstab/driver proof
-(section 10), and adding the static SELinux/AVB/dm-verity proof and boot log
-kit (section 11). Earlier long-form details remain in git history. This page
+(section 10), the static SELinux/AVB/dm-verity proof and boot log kit
+(section 11), and the static `/data` metadata-encryption proof with the
+vbmeta evidence recheck (section 12). Earlier long-form details remain in git
+history. This page
 says what is measured and checked, and what does not exist yet. Nothing here
 says that the port boots on a phone.
 
@@ -75,7 +77,8 @@ VNDK 30 APEX is absent (`system_ext` has `vndk.v34.apex` only).
 | `bash tools/release/verify-zip.sh <v2 zip>` (both) | PASS: entries, images, `FLASH-INFO.txt`, assets and announcement agree |
 | Android 17 fstab-path proof (section 10) | PASS statically: first stage reads ramdisk `/system/etc/fstab.exynos990` (six rows); second-stage `mount_all` skips `first_stage_mount` rows; missing vendor `odm`/`mi_ext` rows are not a gap; no rebuild |
 | Kernel IKCONFIG and modules (section 10) | 2 109 `=y`, 0 `=m`, 3 360 not set; no `.ko` in ramdisk/vendor; module support compiled but unused |
-| SELinux and AVB/dm-verity static proof (section 11) | PASS statically: policy hashes match, 0 missing context types, init transition and `vendor_init` present; fstabs have no avb/verity flags; `boot.img` has no AVB footer; phone vbmeta flags=3 is per HyOS990 notes only (no raw dump); no rebuild |
+| SELinux and AVB/dm-verity static proof (section 11) | PASS statically: policy hashes match, 0 missing context types, init transition and `vendor_init` present; fstabs have no avb/verity flags; `boot.img` has no AVB footer; phone vbmeta flags=3 is unproven (only HyOS990 S20+ notes; no S20 raw dump in HyperOS/originos7); no rebuild |
+| `/data` metadata-encryption static proof (section 12) | PASS statically: fstab options valid (v2), kernel `DM_DEFAULT_KEY`/FBE/FMP, `vold`/`keystore2`/keymaster 4.0/TEEGRIS and format tools present; first-boot path complete for wiped/empty `/data` or empty f2fs; no missing component; no rebuild |
 | GoFile China link recheck (16 Dec 2026) | TCP 443 timeout to `gofile.io`, `api.gofile.io`, `upload.gofile.io`; no HTTP response or second SHA-256; release body still carries link and hashes |
 
 The `verify-zip.sh` pass uses the published `DOWNLOAD.md`, `ZIP-CHINA.txt` and
@@ -96,7 +99,7 @@ remains `v1-hyperos4-china` (China) / `v1-hyperos4` (Global), as expected.
   phone and vendor service rules remain to confirm; static branding/settings
   checks are in `docs/SETTINGS.md` and `docs/FIXES.md`.
 - Static checks do not replace a real boot; remaining boot risks are in
-  sections 9 and 11.
+  sections 9, 11 and 12.
 
 ## 6. Installer refusal codes
 
@@ -290,17 +293,24 @@ and `external/selinux` `e041cbd12d2af187567d22a8aa7a060dbfcd5f25`
   embedded `AVB0` vbmeta at 1 069 056 (640 bytes), `flags=0`, algorithm
   `NONE`, auth size 0, `avbtool 1.4.0`, hash descriptor `dtbo`. Recorded for
   completeness; with top-level flags 3 it is not an extra requirement.
-- **Phone vbmeta (source, not raw dump):** no raw dump exists in the
-  workspace. `At30c/HyOS990` `docs/packages.md` lines 44-46 say the package
-  uses factory Samsung vbmeta with `flags = 3` (verification and hashtree
-  disabled), unlocked bootloader; `scripts/patch_vbmeta.sh` copies Samsung
-  vbmeta and sets byte 123 to `03` without re-signing. The `x1s` installer
-  writes only `super`, `boot`, `dtbo` (`update-binary` lines 128/130,
-  `install-logical.sh` line 272) and never `vbmeta`, so the phone keeps its
-  vbmeta. If it is really flags 3, AVB accepts the footerless boot; if flags
-  0, the missing boot footer would fail. Kit reads the four flag bytes
-  read-only: `od -An -tx1 -j120 -N4 /dev/block/by-name/vbmeta` (expected
-  `00 00 00 03`).
+- **Phone vbmeta (no raw dump):** no raw dump or measured flags of the S20
+  vbmeta exists in this workspace, in `camzzz67/originos7-s20` (cloned at
+  `8c7bbbb`, all branches/history) or in the HyperOS docs/reports. OriginOS
+  sources only record the Odin pack `vbmeta.img` as 9 936 bytes,
+  "verification disabled", SHA-256 unknown (`odin/README.md`,
+  `docs/SOURCES.md` lines 50, 78, 176); its `twrp-collect.sh` reads the u32
+  flags at offset 120 (bit 0 hashtree, bit 1 verification). `At30c/HyOS990`
+  `docs/packages.md` lines 44-46 and `scripts/patch_vbmeta.sh` (byte 123 set
+  to `03`) are S20+ sources, not an `x1s` dump. Thus `flags=3` is **not
+  proven** for the S20. The `x1s` installer writes only `super`, `boot`,
+  `dtbo` (`update-binary` lines 128/130, `install-logical.sh` line 272) and
+  never `vbmeta`, so the phone keeps its vbmeta. If it holds flags 3, AVB
+  accepts the footerless boot; if flags 0, the missing boot footer would
+  fail. Read-only check from TWRP:
+  `od -An -tx1 -j120 -N4 /dev/block/by-name/vbmeta` (expected `00 00 00 03`).
+  From a PC with the phone in TWRP/Android (nothing written to the phone):
+  `adb exec-out 'dd if=/dev/block/by-name/vbmeta bs=1 skip=120 count=4 2>/dev/null' > vbmeta-flags.bin`
+  (4 bytes at offset 120); full 256-byte header: `skip=0 count=256`.
 - **dm-verity:** both fstabs have no `avb`, `avb_keys=`, `verify` or
   `verity` flags (rows are `wait,logical,first_stage_mount`, plus `nofail`
   for `mi_ext`). `libfstab/fstab.cpp` lines 329-336 parse those fields;
@@ -326,3 +336,13 @@ and `external/selinux` `e041cbd12d2af187567d22a8aa7a060dbfcd5f25`
 recovery logs, properties and read-only vbmeta flags check, then restore
 stock `boot`/`dtbo` and `super` (previous ROM, `restore-v1.0.0` + ROM, or
 Odin stock). No zip was rebuilt.
+
+## 12. Static proof: `/data` mount and metadata encryption (16 December 2026)
+
+No phone. Sources: China system/system_ext (v2), vendor fstab/init/`build.prop`/VINTF, `kconfig-c.txt`, AOSP `android17-release` vold/`fs_mgr`.
+
+- **Fstab (ramdisk = vendor):** `/metadata` ext4 `first_stage_mount,formattable,check`; `/data` f2fs `latemount,formattable,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,metadata_encryption=aes-256-xts,keydirectory=/metadata/vold/metadata_encryption`.
+- **Kernel:** `BLK_INLINE_ENCRYPTION`+`_FALLBACK`, `FS_ENCRYPTION`+`_ALGS`+`_INLINE_CRYPT`, `EXT4/F2FS_FS_ENCRYPTION`, `DM_DEFAULT_KEY`, `DM_CRYPT`, `DM_USER`, `CRYPTO_XTS/AES/GCM`, `SCSI_UFS_EXYNOS_FMP`, `SCSI_UFS_CRYPTO`, `EXYNOS_FMP`, `TEEGRIS_VERSION=4`, `TZDEV`, `TZIRS` `=y`; unset `CONFIG_ICE`/`ADIANTUM` is normal (Exynos FMP, `aes-xts-plain64`).
+- **Tools/services:** `mke2fs`, `e2fsdroid`, `make_f2fs`, `fsck.f2fs`, `vold`, `keystore2` exist; all NEEDED libs resolve; vendor `build.prop` forces options version 2 and `metadata_init_delete_all_keys.enabled=true`; keymaster 4.0 HIDL, TEEGRIS `tzdaemon`/`tzts_daemon`, `/dev/tzdev` `0666`, `libkm_compat*` exist; `qseecom` absent is normal Exynos. `libcryptfs_hw` is only `DT_NEEDED` (no caller); raw key (`KeyType::kRaw`) needs no QTI `cryptfshw`.
+- **First boot:** formattable `/metadata` is skipped by first stage and formatted by `fs_mgr_mount_all` (`mke2fs -t ext4`, `e2fsdroid -e`) if wiped; `late-fs` runs `class_start early_hal` (keystore2/keymaster) before vendor `mount_all --late` (rc in `/vendor/etc/init`, no `hw/`). Wiped/empty `/data` -> `vdc cryptfs encryptFstab shouldFormat=true`; empty valid f2fs -> raw mount then `shouldFormat=false` + `encrypt_inplace`. Options v2 -> 64-byte raw `aes-xts-plain64`; key in `/metadata/vold/metadata_encryption/key` via `Keystore` (Keymaster wrapper); dm `userdata` `dm-default-key`, format/encrypt, `fs_mgr_do_mount`, `ro.crypto.metadata.enabled=true`. HyOS990 reports S20+ first encrypted boot (`AGENTS.md` 225-242, `docs/virtual-ab.md` 220-239).
+- **Verdict:** **proven statically**: no missing image component; path complete for wiped/empty `/data` or empty f2fs. **Not proven:** S20 runtime (TEEGRIS/keymaster, keystore2 keygen, dm-default-key, fsck, SELinux), actual `/metadata`/`/data` state (non-zero non-ext4 `/metadata` is not formatted), vbmeta bytes. No blocking defect; **no zip rebuilt**.
