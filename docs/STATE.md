@@ -89,3 +89,6 @@ From `docs/DEVICE.md` (`originos7-s20`, same phone):
 
 The next Global build will use the China installer chain and carry codes 16 to
 21. No build date is promised.
+
+The semantic audit selects its constants from the zip's `FLASH-INFO.txt`
+`VERSION`; Global and China data sets live in `tools/audit/versions/`.
