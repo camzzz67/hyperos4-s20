@@ -8,7 +8,8 @@ more than **10 GB of intermediates per chat**. This page records what was
 removed, what remains, and how to rebuild the removed inputs.
 
 No image was rebuilt, no phone was used, nothing was flashed and nothing was
-published for this cleanup.
+published for this cleanup. (The 16 December 2026 zip rebuild used the same
+images and is recorded in `docs/RELEASE-HYPEROS4.md`.)
 
 ## 1. Result
 
@@ -49,7 +50,7 @@ pieces had already deleted them after recording their URLs and hashes in
 
 | Path | Size | Reason to keep |
 |---|---:|---|
-| `work/HyperOS4-S20.zip` | 9 437 106 850 bytes | Final zip; contains `super.img`, `boot.img`, `dtbo.img`, `images.sha256` and the installer. |
+| `work/HyperOS4-S20.zip` | 9 437 111 920 bytes | Final zip; contains `super.img`, `boot.img`, `dtbo.img`, `images.sha256` and the installer. |
 | `work/out/product.img` | 3 873 394 688 bytes | Final 4.19-compatible EROFS image; input to `super.img`. |
 | `work/out/mi_ext.img` | 1 202 286 592 bytes | Final EROFS image; input to `super.img`. |
 | `work/out/system.img` | 744 517 632 bytes | Final EROFS image; input to `super.img`. |

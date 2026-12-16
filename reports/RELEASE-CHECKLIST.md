@@ -1,5 +1,9 @@
 # HyperOS 4 (`x1s`) — release checklist
 
+> **Status (16 December 2026).** The rebuilt installer zip is published as
+> release `v1-hyperos4`; this page is kept as the release gate record for the
+> final zip and its later rebuild.
+
 Use this checklist on the **final** zip only: the build made after the
 `fixes/refusals` branch (BPF refusal fix) is merged into `main`. Do not
 create a GitHub release, publish a download link or announce the zip until
@@ -59,23 +63,29 @@ date, operator, commit).
       `super.img`, `boot.img`, `dtbo.img`, and every hash and size matches
       the actual entry bytes in the final zip.
 - [ ] `check-super.sh` is `assets/check-super.sh` with `EXPECTED_BYTES`
-      replaced by the exact final `super.img` size; the value matches
-      `FLASH-INFO.txt` and the table in the release page.
+      replaced by the exact final `super.img` size (`EXPECTED=9382658048`);
+      the script reads `FLASH-INFO.txt` and the real liblp table (group,
+      six partition names and sizes) and exits 10–15 by cause before any
+      write.
 - [ ] `install-logical.sh`, `check-super.sh` and `update-binary` match the
       repository `assets/` files (with only the expected substitution in
       `check-super.sh`); `updater-script` is the comment-only stub with no
       `package_extract_file` for `super.img`.
 - [ ] `FLASH-INFO.txt` is regenerated for the final zip:
-      - final sizes for `super.img`, `boot.img`, `dtbo.img` and the logical
-        table;
-      - no stale candidate-build sentence about phone status; use the
-        positive wording `phone confirmation is expected on a physical x1s`
-        (or equivalent) and keep the error-code summary accurate.
-- [ ] Logs and backups paths in `FLASH-INFO.txt` and `assets/` are
+      - machine-readable `FORMAT=1`, `VERSION`, `SUPER_PARTITION`,
+        `SUPER_IMAGE`, `GROUP_NAME=main`, `GROUP_MAX`, `PARTITION_COUNT=6`
+        and six `PARTITION name size` lines;
+      - final sizes/hashes for `super.img`, `boot.img`, `dtbo.img` and the
+        logical table;
+      - no prepublication wording; use the positive wording `phone
+        confirmation is expected on a physical x1s` (or equivalent) and
+        keep the 0/3/10–15/30–49 error-code summary accurate.
+- [ ] Logs and backup paths in `FLASH-INFO.txt` and `assets/` are
       `/tmp/hyperos4-update-binary.log`,
       `/tmp/hyperos4-install-logical.log`,
       `/sdcard/HyperOS4-backup/boot.img`,
-      `/sdcard/HyperOS4-backup/dtbo.img`.
+      `/sdcard/HyperOS4-backup/dtbo.img` (one backup, with
+      `/tmp/HyperOS4-backup` fallback only when `/sdcard` is not mounted).
 - [ ] No zip entry is extracted into `/tmp`; the installer runs the small
       scripts via `sh -c` as documented.
 
@@ -210,7 +220,9 @@ date, operator, commit).
       verification output. Do not put tokens, cookies or private credentials
       in the repository or logs.
 - [ ] Final link check: open the URL, confirm the page shows the file with
-      the final size, and keep the output in the release record.
+      the final size, download the uploaded file and verify its SHA-256
+      byte-for-byte against the local zip; keep the output in the release
+      record.
 - [ ] Add the verified link to `docs/RELEASE-HYPEROS4.md` and any release
       notes only after all other checklist items pass.
 - [ ] The zip is 9.4 GB: it is served as one file through the GoFile page,
