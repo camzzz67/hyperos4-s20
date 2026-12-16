@@ -5,6 +5,18 @@ wiping or restoring. The zip does not replace TWRP. Nothing below writes a
 partition until section 2. The ROM has never booted on a phone; this page
 only collects evidence.
 
+## 0. Before the test (phone conditions)
+
+- Battery at least 70-80 % and charger connected for the flash and first start.
+- TWRP ArtisanROM 3.7.1 working and PC ADB working.
+- Read the vbmeta flags first, read-only, from **TWRP > Advanced > Terminal**:
+  `od -An -tx1 -j120 -N4 /dev/block/by-name/vbmeta`
+  Expected `00 00 00 03`. If the output differs, stop and do not flash.
+- Keep the zip on microSD (`/external_sd`), verify its SHA-256, and keep the
+  restore path ready (`docs/FLASH-PLAN.md` sections 2 and 5).
+- Keep this kit and `tools/device/capture-boot-logs.sh` on the PC before the
+  first start.
+
 ## 1. Capture first (TWRP still open)
 
 Capture first because `/sys/fs/pstore` holds the kernel record of the failed
