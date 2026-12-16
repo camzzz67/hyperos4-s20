@@ -9,12 +9,14 @@ shell zip.
 
 > **Publication status.** Published on 16 December 2026 as GitHub release
 > [`v1-hyperos4`](https://github.com/camzzz67/hyperos4-s20/releases/tag/v1-hyperos4)
-> and on GoFile: <https://gofile.io/d/CpQO0CEW>. The final zip of 15 December
-> 2026 includes the `fixes/refusals` branch (BPF refusal fix) and is merged
-> into `main`. Every size and fingerprint in this page is the final value; the
-> independent verification is recorded in [`docs/FIXES.md`](FIXES.md). The
-> complete audit now passes **36 checks, 0 blocking problems** (29 structural
-> checks and 7 semantic checks read from the zip alone).
+> and on GoFile: <https://gofile.io/d/TjKWW67I>. This is the rebuilt zip from 16 December
+> 2026: the images are unchanged from the 15 December build (`fixes/refusals`
+> merged into `main`); the installer scripts and `FLASH-INFO.txt` are aligned
+> on the safer `originos7-s20` chain. Every size and fingerprint in this page
+> is the current value; the independent verification is recorded in
+> [`docs/FIXES.md`](FIXES.md). The complete audit passes **36 checks, 0
+> blocking problems** (29 structural checks and 7 semantic checks read from
+> the zip alone).
 >
 > **This ROM has never booted on a Galaxy S20.** It was built and checked
 > offline only: no phone was used, nothing was flashed and no physical boot,
@@ -115,7 +117,7 @@ be confirmed on the `x1s`.
 | Kernel and boot image | Linux `4.19.325-cip126-st10` built with Android Clang 14.0.6 from the LineageOS source with the 25 HyOS990 patches; `__arm64_sys_epoll_pwait2` present; `Image` 43 507 728 bytes, SHA-256 `126f1526cdd48e8f6ccf54cfabc9f1cf12ec78ac3f62ea55dfd1f727f4355d08`; boot image 46 051 328 bytes, SHA-256 `f8e23cd9e0f8e5cfe6705965f888321f604a25539197a8b40c6fc4163396ba56`, header ID `6cc5d706665724633c51d212f3f83dd916d471bc000000000000000000000000`, below the 61 865 984-byte boot partition. LZ4-legacy ramdisk; DTB preserved; first-stage fstab has `odm` at `/odm` and `mi_ext` at `/mnt/vendor/mi_ext`. | `docs/VENDOR-CHOICE.md`, `docs/SETTINGS.md`, `docs/FIXES.md` |
 | Settings and branding chain | About phone reads `ro.mi.os.version.incremental`; the key is `ro.mi.os.version.incremental=for x1s by tt:@flobrg59` in `mi_ext` `/etc/build.prop`; init loads `/mnt/vendor/mi_ext/etc/build.prop`; suffix keys are absent so the row shows the value without a suffix. Static RROs `HyperOS4FrameworkOverlay.apk` and `HyperOS4SettingsProviderOverlay.apk` are in `/product/overlay/`, priority 10000, signed, target `android` and `com.android.providers.settings`; the framework resource `0x010e0084` is the key read by `DisplayModeDirector`; the first-boot service and script are present in `product.img`; SELinux allow rules for the shell service were reviewed. | `docs/SETTINGS.md` |
 | Super image and zip | One raw `super.img` (9 382 658 048 bytes, SHA-256 `2c7e72af5a5272cebc3c85b3b38c15caf86fbb947d694a79c6c5b44e057eca1e`) with six readonly logical partitions in group `main` (6 793 723 904 bytes used, 2 641 362 944 bytes free); table verified with `lpdump`/`lp-read.py`; 54 525 952-byte margin below the 9 437 184 000-byte `super` partition; final zip audit PASS with 36 checks. | `docs/SUPER-ASSEMBLY.md`, `docs/FIXES.md` |
-| Installer safety checks | Model check (SM-G980F / SM-G981B / `x1s`), `boot` and `dtbo` backup before writing, `super` partition size check, one-pass write of `super.img`, SHA-256 readback, `boot`/`dtbo` SHA-256 readback, and no write to `vbmeta`, `metadata`, `userdata`, bootloader, recovery, modem or EFS. | `assets/update-binary`, `assets/install-logical.sh`, `assets/check-super.sh` |
+| Installer safety checks | Model check (SM-G980F / SM-G981B / `x1s`); pre-write check of `boot`/`dtbo` entries, partition bounds, fingerprints and source SHA-256; `check-super.sh` and `install-logical.sh` validate `FLASH-INFO.txt`, the real `super` partition and the liblp table before any write, with distinct codes 10–15 and 47–49; source SHA-256 of `super.img` checked before write; one backup of `boot`/`dtbo` to `/sdcard/HyperOS4-backup` (fallback `/tmp/HyperOS4-backup` only when `/sdcard` is not mounted); one-pass `super` write and SHA-256 readback; no write to `vbmeta`, `metadata`, `userdata`, bootloader, recovery, modem or EFS. | `assets/update-binary`, `assets/install-logical.sh`, `assets/check-super.sh` |
 | Google apps | `Phonesky.apk`, `GmsCore` and GoogleServicesFramework are in the images with their permission files; `product/etc/build.prop` carries `ro.com.google.gmsversion=17_202608`. No package was removed. | `docs/SETTINGS.md` |
 
 ### 3.2 Remaining to confirm on the phone
@@ -164,10 +166,10 @@ uncompressed; the text and shell files are deflated.
 | `boot.img` | 46 051 328 | Copy of `work/out/boot-hyos990-x1s.img` (fstab with `odm` and `mi_ext`) |
 | `dtbo.img` | 8 388 608 | Copy of the LineageOS 24.0 `x1s` `dtbo.img` (2026-12-11) |
 | `images.sha256` | 257 | SHA-256, size and name of `super.img`, `boot.img`, `dtbo.img` |
-| `check-super.sh` | 1 367 | Pre-write size check of the phone's `super` partition (`EXPECTED=9382658048`) |
-| `install-logical.sh` | 8 300 | Writes `super.img` in one pass, reads it back; per-image fallback also supported |
-| `FLASH-INFO.txt` | 2 603 | Final human-readable summary of the flash (final sizes/hashes; phone confirmation expected on a physical x1s) |
-| `META-INF/com/google/android/update-binary` | 6 799 | Shell installer, exact copy of `assets/update-binary` |
+| `check-super.sh` | 10 137 | Pre-write check of `FLASH-INFO.txt` format/version/sizes, real `super` partition size and liblp table (`EXPECTED=9382658048`); distinct codes 10–15 |
+| `install-logical.sh` | 15 809 | Pre-write FLASH-INFO/table/source SHA-256 check, one `boot`/`dtbo` backup (with `/tmp` fallback), one-pass `super.img` write and read-back; per-image fallback also supported |
+| `FLASH-INFO.txt` | 3 791 | Machine-readable `FORMAT`/`VERSION`/super/table fields for the installer plus human summary; no prepublication wording |
+| `META-INF/com/google/android/update-binary` | 6 860 | Shell installer, exact copy of `assets/update-binary`: preflight `boot`/`dtbo`, runs checks, propagates codes 10–15, writes `boot`/`dtbo` |
 | `META-INF/com/google/android/updater-script` | 276 | Stub with no `package_extract_file` for `super.img` |
 
 `images.sha256` uses `sha256  size  name`. `check-super.sh` is generated
@@ -202,19 +204,20 @@ partition. These values are taken from the final `super.img` in the final zip.
 > published on 16 December 2026. Phone confirmation has not been done: the ROM
 > has never booted on a Galaxy S20.
 
-Final zip (15 December 2026, after `fixes/refusals`):
+Rebuilt zip (16 December 2026, same images, new installer scripts and `FLASH-INFO.txt`):
 
 | Item | Value |
 |---|---:|
 | Path | `work/HyperOS4-S20.zip` |
-| Size | 9 437 106 850 bytes |
-| SHA-256 | `f243579f02cd2c12c6553fd591c7c8f1ba76ad408a2956343d7b511763a046b6` |
-| MD5 | `e833e6a03043ef5b538d30d569a87ab0` |
-| Download link (GoFile) | <https://gofile.io/d/CpQO0CEW> |
+| Size | 9 437 111 920 bytes |
+| SHA-256 | `4340add8de227fb645f3843c4cb20014dfed88cef8929a2e7b28be31a0706be7` |
+| MD5 | `bdd0963c15e17ffd1e2d6d8279bc72c3` |
+| Download link (GoFile) | <https://gofile.io/d/TjKWW67I> |
 | GitHub release | <https://github.com/camzzz67/hyperos4-s20/releases/tag/v1-hyperos4> |
 | Audit | PASS, 36 checks, 0 blocking problems (29 structural + 7 semantic) |
 | Audit command | `bash tools/audit-zip.sh work/HyperOS4-S20.zip` |
-| `FLASH-INFO.txt` wording | Final file (2,603 bytes) with final sizes/hashes and wording that phone confirmation is expected on a physical x1s |
+| `FLASH-INFO.txt` wording | Machine-readable and human summary (3,791 bytes); phone confirmation is expected on a physical x1s; no prepublication wording |
+| Installer checks | `check-super.sh` and `install-logical.sh` read `FLASH-INFO.txt` and the real liblp table before any write; codes 10–15 propagated directly; single `boot`/`dtbo` backup to `/sdcard/HyperOS4-backup` with `/tmp/HyperOS4-backup` fallback only when `/sdcard` is not mounted |
 
 Final images:
 
@@ -306,21 +309,25 @@ Before declaring a bootloop, leave the phone on the charger for at least
    firmware with Odin (section 8).
 5. **Collect logs for diagnosis.** Keep `/sdcard/HyperOS4-backup/`, the two
    installer logs, the TWRP `dmesg` file and the exact installer exit code.
-   They show whether the loop comes from the write/readback, the first-stage
-   mount, SELinux, the vendor HALs or the data partition.
+   For exact capture commands and log interpretation, see
+   [`docs/BOOT-DIAGNOSTIC.md`](BOOT-DIAGNOSTIC.md). They show whether the loop
+   comes from the write/readback, the first-stage mount, SELinux, the vendor
+   HALs or the data partition.
 
 ## 8. Recovery and restoration
 
 ### 8.1 What the installer backs up
 
-Before the first partition write, the installer saves:
+Before the first partition write, the installer saves `boot.img` and
+`dtbo.img` once:
 
 - `/sdcard/HyperOS4-backup/boot.img`
 - `/sdcard/HyperOS4-backup/dtbo.img`
 
-It does **not** back up `super` or `userdata`. Formatting data in TWRP
-erases `/sdcard`, including that backup folder and any zip kept there. Keep
-the zip and backups on a microSD card or computer.
+It falls back to `/tmp/HyperOS4-backup/` only when `/sdcard` is not mounted;
+that fallback is lost on reboot. It does **not** back up `super` or `userdata`.
+Formatting data in TWRP erases `/sdcard`, including that backup folder and any
+zip kept there. Keep the zip and backups on a microSD card or computer.
 
 ### 8.2 Restore `boot` or `dtbo`
 
@@ -395,30 +402,35 @@ or damaged, Odin with the stock firmware is the recovery path; the
 
 ### 8.5 Failure cases
 
-- **Stopped at code 3, 39 or 44 before the super write:** no partition was
-  replaced. The backup folder may exist; fix the cause and retry, or reboot
-  the previous system.
-- **Stopped at code 42 or 43 in the super route:** no `super` write occurred
-  (no partition or size unreadable); check TWRP and the phone model.
-- **Stopped at code 45 or 46:** the `super` write or its readback failed. Do
-  not boot that state; restore `super` from the `restore-v1.0.0` pack plus a
-  ROM zip, your own raw `super` backup, or Samsung stock firmware with Odin.
-- **Stopped at code 36, 37 or 41 after `super` was written:** check the
-  logs. In the super route, `install-logical.sh` writes `super` before
-  `update-binary` writes `boot` and `dtbo`; `super` may already be replaced.
-  Restore `boot`/`dtbo` from the backup and either flash the zip again or
-  restore `super` as above.
+- **Stopped at code 3, 10–15, 39, 41, 42, 43, 44, 47–49 before any write:** no
+  partition was replaced. The backup folder may exist if the backup step ran;
+  fix the cause and retry, or reboot the previous system.
+- **Stopped at code 37 before write (source SHA-256 of `boot`/`dtbo`):**
+  nothing was written; verify the published zip SHA-256 and use a complete
+  copy.
+- **Stopped at code 45:** the `super` write failed and `super` may be partial.
+  Do not boot; restore `super` from the `restore-v1.0.0` pack plus a ROM zip,
+  your own raw `super` backup, or Samsung stock firmware with Odin.
+- **Code 46:** source SHA-256 mismatch occurs before any write (nothing
+  written); readback mismatch occurs after writing `super`. On a readback
+  mismatch do not boot; restore `super` as above.
+- **Stopped at code 36 or 37 after `super` was written:** check the logs.
+  `install-logical.sh` writes and verifies `super` before `update-binary`
+  writes `boot` and `dtbo`; `super` may already be replaced. Restore
+  `boot`/`dtbo` from the backup and either flash the zip again or restore
+  `super` as above.
 - **Per-image route failures (codes 30–38):** those codes apply only if the
   zip carries the six separate images instead of `super.img`. This release
   uses the `super.img` route.
 
 ## 9. Rebuild and publication
 
-The final zip includes `fixes/refusals`; it was audited and verified offline,
-uploaded to GoFile, and published as GitHub release `v1-hyperos4` on
-16 December 2026. The download page is <https://gofile.io/d/CpQO0CEW> and the
-short download note is [`docs/DOWNLOAD.md`](DOWNLOAD.md). The complete gate is
-in [`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md).
+The final zip includes `fixes/refusals`; the images are unchanged and the
+installer chain and `FLASH-INFO.txt` were rebuilt on 16 December 2026. It was
+audited offline, uploaded to GoFile, and published as GitHub release
+`v1-hyperos4` on 16 December 2026. The download page is <https://gofile.io/d/TjKWW67I> and
+the short download note is [`docs/DOWNLOAD.md`](DOWNLOAD.md). The complete
+gate is in [`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md).
 
 The verification and publication commands were:
 
@@ -446,14 +458,17 @@ write `reports/release-url-hyperos4.txt`. It never creates a release and
 never announces a link.
 
 Upload result (16 December 2026): endpoint `https://upload.gofile.io/uploadfile`,
-HTTP 200, returned size 9,437,106,850 bytes (matches), MD5
-`e833e6a03043ef5b538d30d569a87ab0` (matches), download page HTTP 200, link
-<https://gofile.io/d/CpQO0CEW>, written to
-`reports/release-url-hyperos4.txt`. The GitHub release `v1-hyperos4` carries
-the direct link, sizes and hashes, and attaches `FLASH-INFO.txt`; the 9.4 GB
-zip itself exceeds the GitHub release asset limit and is served by GoFile.
-The ROM has never booted on a Galaxy S20; publication does not claim a phone
-test.
+HTTP 200, returned size 9,437,111,920 bytes (matches), MD5
+`bdd0963c15e17ffd1e2d6d8279bc72c3` (matches), download page HTTP 200, link
+<https://gofile.io/d/TjKWW67I>, written to
+`reports/release-url-hyperos4.txt`. The uploaded file was downloaded again
+from the GoFile storage server: 9,437,111,920 bytes, SHA-256
+`4340add8de227fb645f3843c4cb20014dfed88cef8929a2e7b28be31a0706be7` and MD5
+`bdd0963c15e17ffd1e2d6d8279bc72c3`, matching the local zip byte-for-byte. The
+GitHub release `v1-hyperos4` carries the direct link, sizes and hashes, and
+attaches `FLASH-INFO.txt`; the 9.4 GB zip itself exceeds the GitHub release
+asset limit and is served by GoFile. The ROM has never booted on a Galaxy S20;
+publication does not claim a phone test.
 
 Do not commit `work/HyperOS4-S20.zip` to git. The verified link is recorded
 in this page and in [`docs/DOWNLOAD.md`](DOWNLOAD.md).
@@ -463,6 +478,8 @@ in this page and in [`docs/DOWNLOAD.md`](DOWNLOAD.md).
 - Download link and checksums: [`docs/DOWNLOAD.md`](DOWNLOAD.md)
 - Installation, bootloop recovery and error codes:
   [`docs/INSTALL.md`](INSTALL.md)
+- First-boot capture, bootloop logs and failure meanings:
+  [`docs/BOOT-DIAGNOSTIC.md`](BOOT-DIAGNOSTIC.md)
 - Pre-publication gate: [`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md)
 - Settings, branding, overlays and boot fstab proofs:
   [`docs/SETTINGS.md`](SETTINGS.md)
