@@ -35,6 +35,16 @@ DTBO_DEV="${DTBO_DEV:-/dev/block/by-name/dtbo}"
 EXPECTED=EXPECTED_BYTES
 Z="${ZIPFILE:-${1:-}}"
 
+# TWRP's sh compares with 32-bit signed integers: a byte size above 2^31
+# becomes negative in a shell test against 0. Byte comparisons use awk (64-bit).
+is_num() {
+  case "$1" in ''|*[!0-9]*) return 1 ;; esac
+  return 0
+}
+num_gt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 > b + 0) }'; }
+num_le() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 <= b + 0) }'; }
+num_lt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 < b + 0) }'; }
+
 echo "super size check: device $DEV, image $EXPECTED bytes"
 
 if [ ! -e "$DEV" ]; then
@@ -50,14 +60,15 @@ if [ -z "$REAL" ]; then
   N=$(readlink -f "$DEV" 2>/dev/null)
   N=${N##*/}
   if [ -n "$N" ] && [ -r "/sys/class/block/$N/size" ]; then
-    REAL=$(( $(cat "/sys/class/block/$N/size") * 512 ))
+    REAL=$(awk -v s="$(cat "/sys/class/block/$N/size" 2>/dev/null)" \
+      'BEGIN { printf "%.0f\n", (s + 0) * 512 }')
   fi
 fi
 if [ -z "$REAL" ] && [ -f "$DEV" ]; then
   REAL=$(stat -c%s "$DEV" 2>/dev/null)
 fi
 
-if [ -z "$REAL" ] || [ "$REAL" -le 0 ]; then
+if [ -z "$REAL" ] || ! is_num "$REAL" || ! num_gt "$REAL" 0; then
   echo "super size check: cannot read the size of $DEV"
   exit 12
 fi
@@ -80,7 +91,8 @@ dev_size() {
     _n=$(readlink -f "$1" 2>/dev/null)
     _n=${_n##*/}
     if [ -n "$_n" ] && [ -r "/sys/class/block/$_n/size" ]; then
-      _dsz=$(( $(cat "/sys/class/block/$_n/size") * 512 ))
+      _dsz=$(awk -v s="$(cat "/sys/class/block/$_n/size" 2>/dev/null)" \
+        'BEGIN { printf "%.0f\n", (s + 0) * 512 }')
     fi
   fi
   if [ -z "$_dsz" ] && [ -f "$1" ]; then
@@ -91,13 +103,13 @@ dev_size() {
 
 B_REAL=$(dev_size "$BOOT_DEV")
 case "$B_REAL" in ''|*[!0-9]*) B_REAL="" ;; esac
-if [ -z "$B_REAL" ] || [ "$B_REAL" -le 0 ]; then
+if [ -z "$B_REAL" ] || ! is_num "$B_REAL" || ! num_gt "$B_REAL" 0; then
   echo "boot size check: cannot read the size of $BOOT_DEV"
   exit 17
 fi
 D_REAL=$(dev_size "$DTBO_DEV")
 case "$D_REAL" in ''|*[!0-9]*) D_REAL="" ;; esac
-if [ -z "$D_REAL" ] || [ "$D_REAL" -le 0 ]; then
+if [ -z "$D_REAL" ] || ! is_num "$D_REAL" || ! num_gt "$D_REAL" 0; then
   echo "dtbo size check: cannot read the size of $DTBO_DEV"
   exit 20
 fi
@@ -192,10 +204,6 @@ fi_get() {
   printf '%s\n' "$INFO" | awk -F= -v k="$1" \
     '$1 == k { n++; v = substr($0, length(k) + 2) } END { if (n != 1) exit 1; print v }'
 }
-is_num() {
-  case "$1" in ''|*[!0-9]*) return 1 ;; esac
-  return 0
-}
 fi_part_size() {
   printf '%s\n' "$FI_PARTS" | awk -F= -v p="$1" '$1 == p { print $2; exit }'
 }
@@ -224,7 +232,7 @@ for v in "$FI_SUPER_PARTITION" "$FI_SUPER_IMAGE" "$FI_GROUP_MAX" "$FI_COUNT" \
   is_num "$v" || { echo "super size check: FLASH-INFO has a non-numeric size/count '$v'"; exit 13; }
 done
 for v in "$FI_BOOT_PARTITION" "$FI_BOOT_IMAGE" "$FI_DTBO_PARTITION" "$FI_DTBO_IMAGE"; do
-  [ "$v" -gt 0 ] || { echo "super size check: FLASH-INFO has a zero boot/dtbo size"; exit 13; }
+  num_gt "$v" 0 || { echo "super size check: FLASH-INFO has a zero boot/dtbo size"; exit 13; }
 done
 [ "$FI_GROUP" = "main" ] || {
   echo "super size check: FLASH-INFO GROUP_NAME is '$FI_GROUP', want main"
@@ -250,11 +258,11 @@ for p in system system_ext product mi_ext vendor odm; do
     exit 13
   fi
   is_num "$v" || { echo "super size check: FLASH-INFO PARTITION $p is not numeric"; exit 13; }
-  [ "$v" -gt 0 ] || { echo "super size check: FLASH-INFO PARTITION $p is zero"; exit 13; }
+  num_gt "$v" 0 || { echo "super size check: FLASH-INFO PARTITION $p is zero"; exit 13; }
 done
 
 FI_SUM=$(printf '%s\n' "$FI_PARTS" | awk -F= '{ s += $2 } END { printf "%.0f\n", s }')
-[ "$FI_SUM" -le "$FI_GROUP_MAX" ] || {
+num_le "$FI_SUM" "$FI_GROUP_MAX" || {
   echo "super size check: FLASH-INFO partitions sum $FI_SUM > group maximum $FI_GROUP_MAX"
   exit 14
 }
@@ -281,7 +289,7 @@ if [ "$B_REAL" != "$FI_BOOT_PARTITION" ]; then
   echo "boot size check: FLASH-INFO BOOT_PARTITION is $FI_BOOT_PARTITION bytes, the real boot partition is $B_REAL bytes"
   exit 18
 fi
-if [ "$FI_BOOT_IMAGE" -gt "$B_REAL" ]; then
+if num_gt "$FI_BOOT_IMAGE" "$B_REAL"; then
   echo "boot size check: boot.img needs $FI_BOOT_IMAGE bytes, the boot partition has $B_REAL bytes"
   exit 18
 fi
@@ -298,7 +306,7 @@ if [ "$D_REAL" != "$FI_DTBO_PARTITION" ]; then
   echo "dtbo size check: FLASH-INFO DTBO_PARTITION is $FI_DTBO_PARTITION bytes, the real dtbo partition is $D_REAL bytes"
   exit 21
 fi
-if [ "$FI_DTBO_IMAGE" -gt "$D_REAL" ]; then
+if num_gt "$FI_DTBO_IMAGE" "$D_REAL"; then
   echo "dtbo size check: dtbo.img needs $FI_DTBO_IMAGE bytes, the dtbo partition has $D_REAL bytes"
   exit 21
 fi
@@ -315,7 +323,7 @@ fi
 echo "super size check: partition $REAL bytes, image $EXPECTED bytes, FLASH-INFO format $FI_FORMAT version $FI_VERSION"
 echo "boot/dtbo size check: boot $B_REAL bytes (image $BSZ), dtbo $D_REAL bytes (image $DSZ)"
 
-if [ "$REAL" -lt "$EXPECTED" ]; then
+if num_lt "$REAL" "$EXPECTED"; then
   echo "super size check: TOO SMALL, the image needs $EXPECTED bytes and the partition has $REAL"
   exit 10
 fi
@@ -348,5 +356,6 @@ for p in system system_ext product mi_ext vendor odm; do
   fi
 done
 
-echo "super size check: ok, FLASH-INFO matches the table; $(( (REAL - EXPECTED) / 1048576 )) MiB stay free; boot and dtbo sizes match"
+FREE_MIB=$(awk -v r="$REAL" -v e="$EXPECTED" 'BEGIN { printf "%.0f\n", (r - e) / 1048576 }')
+echo "super size check: ok, FLASH-INFO matches the table; $FREE_MIB MiB stay free; boot and dtbo sizes match"
 exit 0
