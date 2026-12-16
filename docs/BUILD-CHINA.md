@@ -4,9 +4,12 @@ Date: 16 December 2026. Device: Samsung Galaxy S20 5G `x1s` (`SM-G981B`,
 Exynos 990). Base: China OTA `OS4.0.8.0.XPCCNXM` (`pudding`, Android 17,
 SDK 37). Branch: `build/china` in `camzzz67/hyperos4-s20`.
 
-No phone was used, nothing was flashed, and nothing was published. This
-document records offline measurements only; phone confirmation is expected on
-a physical `x1s`. There is no boot promise.
+No phone was used and nothing was flashed. The zip was published on
+16 December 2026 as the separate China release `v1-hyperos4-china`
+(<https://github.com/camzzz67/hyperos4-s20/releases/tag/v1-hyperos4-china>,
+GoFile <https://gofile.io/d/JBdFtiqH>); the Global release `v1-hyperos4` is
+untouched. This document records offline measurements only; phone
+confirmation is expected on a physical `x1s`. There is no boot promise.
 
 ## 1. Repository inputs and branch
 
@@ -20,11 +23,18 @@ a physical `x1s`. There is no boot promise.
   for the five Global fixes and the China reconstruction section
   (`docs/FIXES.md` on that branch and `main`; this branch records the
   China-specific results in this document).
+- `main` `7fd556f4b0ded0f001b69cf1313af56df86344d2` was merged into
+  `build/china` with a real merge commit
+  `b5395b1232b8d8da6e4cd17f821cad8f6eed5ddc` (parents
+  `f191be803deb816ef6b4a4c08e4aef892f083908` and
+  `7fd556f4b0ded0f001b69cf1313af56df86344d2`). The merge was clean: no
+  conflict on any China size or path. It brought the 7 semantic checks,
+  `tools/audit-zip.sh` with 36 checks, and the corrected installer chain.
 - `tools/super/make-super.sh` on this branch takes `SUPER_GROUP` and packs
   the six logical partitions (`system`, `system_ext`, `product`, `mi_ext`,
   `vendor`, `odm`).
 - The branch does not change `main`, `base/china`, `gapps/china` or
-  `fixes/refusals`.
+  `fixes/refusals`. The Global release `v1-hyperos4` is untouched.
 
 Stock China OTA images (from `docs/BASE-CHINA-MANIFEST.md`; OTA zip and
 payload were verified, used and deleted):
@@ -60,10 +70,14 @@ What did not exist or does not apply is listed explicitly.
   are specific to the China `OS4.0.8.0` APEX contents and were measured
   again rather than copied from the Global APEX. The container was re-signed
   with the AOSP platform certificate
-  `c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8` (v3),
+  `c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8`
+  (the container carries v2+v3 signatures; the semantic audit verifies both),
   passed `apksigner` v3 verification, `zipalign -c 4096`, `e2fsck -fn`
   (rc 0; 93 files, 8834/9479 blocks) and AVB verification (rc 0; signed with
-  the public AOSP test key).
+  the public AOSP test key). The payload is 39,145,472 bytes, SHA-256
+  `65600bcbc84d9d71b3564b291124edb162f0e19f8f9bcc1fcc9043d767eab3ca`;
+  `apex_pubkey` SHA-256 is
+  `7728e30f50bfa5cea165f473175a08803f6a8346642b5aa10913e9d9e6defef6`.
 
 ### 2.2 QBT2000 fingerprint HAL and FOD geometry
 
@@ -293,43 +307,84 @@ with 1,298 MiB of zero tail to the end of the image.
 - `dtbo.img`: 8,388,608 bytes, SHA-256
   `a3c084c0d544939c6df306ea33d484498dcdc480bce5539df9b05192bfb6a2bf`
   (unchanged LineageOS 24.0 `x1s` image).
-- `work/HyperOS4-S20.zip`: **9,424,524,211 bytes**, SHA-256
-  `6fb9a6bec22c0ca11b4aaeb880dad7cc6821fc65ff554420776671f826dcc2e3`,
-  MD5 `ee62a8ea702e743fa580a861f1c600f8`.
+- `work/HyperOS4-S20.zip` (rebuilt 16 December 2026 with the same images and
+  the merged `main` installer chain): **9,424,529,990 bytes**, SHA-256
+  `7bedebef3552f70aee73e877f5996d21d8f9c048dab3a0947e16e12e47795a0e`,
+  MD5 `5f24ad243b11db7a2d5fc28c78637241`. The previous zip
+  (9,424,524,211 bytes, SHA-256 `6fb9a6be…`) is superseded and removed.
 
 Nine entries, no directory entries:
 
-| Entry | Bytes | Method |
-|---|---:|---|
-| `super.img` | 9,370,075,136 | Stored |
-| `boot.img` | 46,051,328 | Stored |
-| `dtbo.img` | 8,388,608 | Stored |
-| `images.sha256` | 257 | Deflated |
-| `check-super.sh` | 1,367 | Deflated (`EXPECTED=9370075136`) |
-| `install-logical.sh` | 8,300 | Deflated |
-| `FLASH-INFO.txt` | 2,843 | Deflated |
-| `META-INF/com/google/android/update-binary` | 6,799 | Deflated |
-| `META-INF/com/google/android/updater-script` | 276 | Deflated |
+| Entry | Bytes | SHA-256 | Method |
+|---|---:|---|---|
+| `super.img` | 9,370,075,136 | `fab7b6cacbca8dd4a91913d77c116e2dc96842280f51f969353da59577f21df2` | Stored |
+| `boot.img` | 46,051,328 | `bdb049403d7acb0749538bf5591b79294b30ad01f07c038856877c24523e00cd` | Stored |
+| `dtbo.img` | 8,388,608 | `a3c084c0d544939c6df306ea33d484498dcdc480bce5539df9b05192bfb6a2bf` | Stored |
+| `images.sha256` | 257 | — | Deflated |
+| `check-super.sh` | 14,092 | `9df310e21b4336b0062b87af0b18be6db1b0bacc14d2f70c8bd1901a83fd6049` | Deflated (`EXPECTED=9370075136`) |
+| `install-logical.sh` | 15,809 | `c76ce1c2a75890abddf05e00d03a4d02447f48b31c754634b05ad85c1c8bfc77` | Deflated |
+| `FLASH-INFO.txt` | 4,486 | `003d853c6a60af958123b4751a7c56ff936c02777c3fcb407b05503f4ece473d` | Deflated |
+| `META-INF/com/google/android/update-binary` | 6,860 | `f1ce491a883c0e7e75a19e0b43d1433aceb94e3a5819b64a02c11e5bcd9e2243` | Deflated |
+| `META-INF/com/google/android/updater-script` | 276 | `976460cf8cfa87e357b8ca55d69bda6735d1ec994ed5b5800b340fea106b0545` | Deflated |
 
 `images.sha256` lists the exact sizes and hashes of `super.img`, `boot.img`
 and `dtbo.img`; `FLASH-INFO.txt` and `check-super.sh` agree with those sizes.
 `update-binary`, `updater-script` and `install-logical.sh` are the repository
-assets unchanged; `check-super.sh` is `assets/check-super.sh` with only the
-`EXPECTED_BYTES` substitution.
+assets unchanged (compared by size and SHA-256); `check-super.sh` is
+`assets/check-super.sh` (14,096 bytes, SHA-256 `5b0ddcc0…`) with only the
+`EXPECTED_BYTES` substitution to `EXPECTED=9370075136`.
+
+`FLASH-INFO.txt` now carries the China `VERSION=v1-hyperos4-china` and adds
+`BOOT_PARTITION=61865984`, `BOOT_IMAGE=46051328`, `DTBO_PARTITION=8388608`
+and `DTBO_IMAGE=8388608` for the new pre-write check, with no prepublication
+wording. `check-super.sh` checks the real `/dev/block/by-name/boot` and
+`/dev/block/by-name/dtbo` sizes, compares them and the zip entries with
+`FLASH-INFO.txt`, and refuses before any write with codes 16–21 (16/19
+missing, 17/20 unreadable, 18/21 mismatch or image too big). `update-binary`
+propagates those codes. Bench tests with sparse fake partitions gave rc 0
+for matching sizes, rc 16 and 19 for missing boot/dtbo, and rc 18 and 21 for
+partitions one byte too small.
 
 ## 7. Audits and semantic checks
 
-Repository audits on `work/HyperOS4-S20.zip` (all exit 0):
+Repository audits on the rebuilt `work/HyperOS4-S20.zip` (all exit 0 except
+the noted legacy warning):
 
+- `bash tools/audit-zip.sh work/HyperOS4-S20.zip --deep`:
+  **AUDIT: PASS - 36 check(s) passed, 0 blocking problem(s)** (29 structural
+  + 7 semantic checks read from the zip alone).
+- `bash tools/release/verify-zip.sh work/HyperOS4-S20.zip`:
+  **VERIFY: PASS** — entries, images, `FLASH-INFO.txt`, absence of
+  prepublication wording, exact repo scripts by size and SHA-256, rendered
+  `check-super.sh`, release docs and announcement all agree.
 - `bash tools/audit/audit-zip.sh work/HyperOS4-S20.zip --deep`:
-  **VERDICT: PASS - 27 check(s) passed, 1 warning(s)** (warning:
-  `check-super.sh checks super only: boot and dtbo have no size check`).
-  Deep line: read 9,370,075,136 bytes, SHA-256 `fab7b6ca…`, last non-zero
-  byte 8,007,979,104, 1,298 MiB zero tail.
-- `bash tools/audit/audit-zip.sh work/HyperOS4-S20.zip`:
-  **VERDICT: PASS - 25 check(s) passed, 1 warning(s)**.
-- `bash tools/audit-zip.sh work/HyperOS4-S20.zip`:
-  **AUDIT: PASS - 29 check(s) passed, 0 blocking problem(s)**.
+  **VERDICT: PASS - 24 check(s) passed, 1 warning(s)**. The warning is the
+  legacy auditor not following the single boot/dtbo backup inside
+  `install-logical.sh`; the old `check-super.sh checks super only` warning is
+  gone because `check-super.sh` now reads `by-name/boot` and checks
+  `BOOT_PARTITION`/`DTBO_PARTITION`. Deep line: read 9,370,075,136 bytes,
+  SHA-256 `fab7b6ca…`, last non-zero byte 8,007,979,104, 1,298 MiB zero tail.
+
+Semantic checks adapted for China (the Global constants in `main` do not
+match these images):
+
+- super table: group `main` max 9,370,075,136, device 9,437,184,000, six
+  partitions at the start sectors in section 5.
+- tethering APEX: 39,432,845 bytes, payload 39,145,472 bytes, AOSP certificate
+  `c8a2e9bc…`, `apex_pubkey` SHA-256 `7728e30f…`, signature v2+v3.
+- BPF patches measured in the China payload: `netbpfload` 102,536 B at
+  `0xc0a4=09000014`, `0xc0d8=06000014`, `0xc100=09000014`;
+  `libnetd_updatable.so` 103,648 B at `0x91c4=34000014`; `netd.o` 510,600 B
+  at `0x2d80c=000001` and `0x2de60=000001`.
+- SELinux allow-rule counts measured in the final China vendor policy:
+  IDisplayFeature=24, IPerf/IUniperf=23, hyos_perf_service=5 (Global
+  26/26/6); fingerprint counts 38/3, 163 displayfeature property contexts and
+  the other checks match.
+- `mi_ext` branding at `etc/build.prop` line 43; boot fstab six rows; 708
+  vendor ELF, 0 unresolved `DT_NEEDED`.
+
+`semantic-audit.py` also falls back to `fsck.erofs` extraction when the host
+`dump.erofs` has no `--cat` option (erofs-utils 1.7.x on this audit host).
 
 Additional offline checks on the final images:
 
@@ -353,9 +408,13 @@ Additional offline checks on the final images:
 - `super.img` table read back with `lpdumps` and `lp-read.py`; all six
   partitions at expected sizes; deep scan zero tail present.
 
-Logs are in `work/china/meta/` (`audit-deep.log`, `audit-repo.log`,
-`audit-legacy.log`, `gapps-stage.tsv`, `super-report.md`, `super-table.txt`,
-`kernel.config`).
+Logs are in `work/china/meta/` (`audit-new.log`, `audit-legacy-new.log`,
+`gapps-stage.tsv`, `super-report.md`, `super-table.txt`, `kernel.config`).
+Release record: tag `v1-hyperos4-china`, GoFile
+<https://gofile.io/d/JBdFtiqH>, GitHub release
+<https://github.com/camzzz67/hyperos4-s20/releases/tag/v1-hyperos4-china>,
+recorded in `reports/release-url-hyperos4-china.txt`, `docs/ZIP-CHINA.txt`
+and `docs/RELEASE-HYPEROS4-CHINA.md`.
 
 ## 8. Differences from the Global build
 
@@ -373,7 +432,7 @@ Logs are in `work/china/meta/` (`audit-deep.log`, `audit-repo.log`,
 | Framework/Settings overlays | `bf07b292…` / `df7855a2…` | `2372a32b…` / `dfb146e1…` (same 8,339 B, semantics and signer) |
 | SELinux policy compile inputs | Global system/system_ext/product 202604 files | China stock 202604 files; compiled policy 1,220,851 B `77ff4cd4…` |
 | `super.img` | 9,382,658,048 B, 52 MiB end margin, group max 9,435,086,848 B | 9,370,075,136 B, 64 MiB group/end margin, group max 9,370,075,136 B, no overflow |
-| Zip | 9,437,106,850 B `f243579f…` | 9,424,524,211 B `6fb9a6be…` |
+| Zip | 9,437,111,920 B `4340add8…` (rebuilt installer) | 9,424,529,990 B `7bedebef…` (merged installer + boot/dtbo check) |
 
 ## 9. Exclusions, uncertainties and unproven items
 
@@ -421,12 +480,12 @@ Unproven or differing items, stated explicitly:
 
 ## 10. Disk and cleanup
 
-Intermediate trees and stock China images were deleted as soon as their
-image was verified (no extracted `system`, `system_ext`, `product`, `mi_ext`,
-`vendor` or verification tree remains). Temporary build outputs (GApps Global
-source tree, old kernel build tree, build artifact duplicates) were removed.
-Final artifacts kept: `work/HyperOS4-S20.zip` (9,424,524,211 B),
-`work/out/*.img`, `work/out/boot-hyos990-x1s.img`, `work/out/Image`,
-`work/los/dtbo.img`, and small logs in `work/china/meta/`. Remaining disk
-space at the end of the work: **35 GiB free** on the `/workspace` filesystem
-(`df -BG .`: 99 GiB total, 64 GiB used, 35 GiB available).
+The rebuilt zip replaces the old one (old zip deleted after the new zip
+passed the 36-check audit). Extraction/bench/payload temporary directories
+(`work/china/sysx`, `bench`, `bpfcheck`, `china_payload.img`) were removed.
+Final artifacts kept: `work/HyperOS4-S20.zip` (9,424,529,990 B, SHA-256
+`7bedebef…`), `work/out/*.img`, `work/out/boot-hyos990-x1s.img`,
+`work/out/Image`, `work/los/dtbo.img`, and small logs in `work/china/meta/`.
+Remaining disk space at the end of the work: **44 GiB free** on the
+`/workspace` filesystem (`df -BG .`: 99 GiB total, 55 GiB used, 44 GiB
+available).
