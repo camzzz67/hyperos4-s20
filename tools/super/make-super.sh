@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Build ONE raw super.img for the Galaxy S20 (x1s) from the images of out/.
 #
-# HyperOS 4 port: the five logical partitions are system, system_ext, product
-# (Xiaomi base) and vendor, odm (Samsung factory images of the x1s). The table
-# is rebuilt with sizes taken from the images, so the old table of the phone is
-# replaced in one write by the installer (assets/install-logical.sh).
+# HyperOS 4 port: the six logical partitions are system, system_ext, product,
+# mi_ext (Xiaomi base) and vendor, odm (Samsung factory images of the x1s).
+# The table is rebuilt with sizes taken from the images, so the old table of the
+# phone is replaced in one write by the installer (assets/install-logical.sh).
 #
 # The numbers, all written out here:
 #   device   9 437 184 000 bytes  the super partition of the S20 (x1s)
 #   margin      52 MiB            kept free at the end of the image
 #   partition   each image size, rounded up to 1 MiB
-#   group     main                one group, maximum = device - 2 MiB
+#   group     main                one group, maximum = 9 432 989 696 bytes
 #   metadata  65 536 bytes, 2 slots
 #
 # lpmake reads exactly partition_size bytes from each image, so a padded copy is
@@ -18,13 +18,14 @@
 # copies are removed after the run; the image in out/ is never modified.
 #
 # Usage: bash tools/super/make-super.sh
-# Environment: SUPER_DEVICE, SUPER_MARGIN, PARTS, OUT, WORK, REPORT, LPM.
+# Environment: SUPER_DEVICE, SUPER_GROUP, SUPER_MARGIN, PARTS, OUT, WORK,
+#              REPORT, LPM.
 #
-# Exit: 0 image written, table read back, five partitions at the expected sizes
+# Exit: 0 image written, table read back, six partitions at the expected sizes
 #       3  no lpmake on PATH
 #       4  an image is missing or empty
 #       5  lpmake failed
-#       6  the table does not list the five partitions at the expected sizes
+#       6  the table does not list the six partitions at the expected sizes
 #       7  the partitions plus the margin do not fit the super partition
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -32,12 +33,13 @@ O="${OUT:-$PWD/out}"
 W="${WORK:-$PWD/work}"
 R="${REPORT:-$PWD/reports/last-run.md}"
 DEVICE="${SUPER_DEVICE:-9437184000}"
+GROUP="${SUPER_GROUP:-9432989696}"
 MARGIN="${SUPER_MARGIN:-$(( 52 * 1024 * 1024 ))}"
 LIMIT=$(( DEVICE - MARGIN ))
 ROUND=$(( 1024 * 1024 ))
 LPM="${LPM:-lpmake}"
 LPD="${LPD:-lpdumps}"
-PARTS="${PARTS:-system system_ext product vendor odm}"
+PARTS="${PARTS:-system system_ext product mi_ext vendor odm}"
 
 say() { echo "$*"; }
 note() { [ "$R" = "-" ] || echo "$*" >> "$R"; }
@@ -83,7 +85,7 @@ rm -f "$O/super.img"
 say "lpmake: device $DEVICE, $(set -- $PARTS; echo $#) partitions, $SUM bytes of data"
 # shellcheck disable=SC2086
 "$LPM" --device "super:$DEVICE" --metadata-size 65536 --super-name super \
-  --metadata-slots 2 --group "main:$(( DEVICE - 2 * ROUND ))" \
+  --metadata-slots 2 --group "main:$GROUP" \
   $ARGS --output "$O/super.img" >>"$R" 2>&1 \
   || die 5 "$LPM failed, see $R"
 
@@ -129,5 +131,5 @@ rm -rf "$W/super"
 SHA=$(sha256sum "$O/super.img" | cut -d' ' -f1)
 note "- super.img: $SSZ bytes, sha256 $SHA, device $DEVICE, margin $(( DEVICE - SSZ )) bytes"
 say "SUPER $SSZ $SHA"
-say "device $DEVICE bytes, image $SSZ bytes, $(( (DEVICE - SSZ) / 1048576 )) MiB free"
+say "device $DEVICE bytes, group $GROUP bytes, image $SSZ bytes, $(( (DEVICE - SSZ) / 1048576 )) MiB free"
 exit 0

@@ -1,15 +1,17 @@
 #!/sbin/sh
 # check-super.sh - read FLASH-INFO.txt from the zip and compare it with the
 # real super partition and with the liblp table inside super.img. This runs
-# before any write. The packaging script replaces EXPECTED_BYTES with the
-# exact size of the super.img it built.
+# before any write. It also checks the real boot and dtbo partitions and their
+# image sizes before any write. The packaging script replaces EXPECTED_BYTES
+# with the exact size of the super.img it built.
 #
 # Usage: ZIPFILE=/path/to/HyperOS4-S20.zip sh check-super.sh
 #        (an argument also names the zip when ZIPFILE is not set)
-# Environment: SUPER_DEV overrides /dev/block/by-name/super for a bench.
+# Environment: SUPER_DEV, BOOT_DEV and DTBO_DEV override the by-name paths for
+# a bench.
 #
 # Exit codes:
-#   0  FLASH-INFO is valid and matches the partition, the zip and the table
+#   0  FLASH-INFO is valid and matches super, boot, dtbo, the zip and the table
 #   10 the super partition is smaller than super.img
 #   11 no super partition
 #   12 the size of the super partition cannot be read
@@ -19,7 +21,17 @@
 #      EXPECTED, from the zip entry, or the partition sizes exceed GROUP_MAX
 #   15 the liblp table of super.img cannot be read or does not match
 #      FLASH-INFO.txt (device, group, count, partition names or sizes)
+#   16 no boot partition
+#   17 the size of the boot partition cannot be read
+#   18 a boot size differs (FLASH-INFO BOOT_PARTITION vs real boot, BOOT_IMAGE
+#      vs the boot.img entry), or boot.img is bigger than the boot partition
+#   19 no dtbo partition
+#   20 the size of the dtbo partition cannot be read
+#   21 a dtbo size differs (FLASH-INFO DTBO_PARTITION vs real dtbo, DTBO_IMAGE
+#      vs the dtbo.img entry), or dtbo.img is bigger than the dtbo partition
 DEV="${SUPER_DEV:-/dev/block/by-name/super}"
+BOOT_DEV="${BOOT_DEV:-/dev/block/by-name/boot}"
+DTBO_DEV="${DTBO_DEV:-/dev/block/by-name/dtbo}"
 EXPECTED=EXPECTED_BYTES
 Z="${ZIPFILE:-${1:-}}"
 
@@ -48,6 +60,46 @@ fi
 if [ -z "$REAL" ] || [ "$REAL" -le 0 ]; then
   echo "super size check: cannot read the size of $DEV"
   exit 12
+fi
+
+if [ ! -e "$BOOT_DEV" ]; then
+  echo "boot size check: no $BOOT_DEV on this phone"
+  exit 16
+fi
+if [ ! -e "$DTBO_DEV" ]; then
+  echo "dtbo size check: no $DTBO_DEV on this phone"
+  exit 19
+fi
+
+dev_size() {
+  _dsz=""
+  if command -v blockdev >/dev/null 2>&1; then
+    _dsz=$(blockdev --getsize64 "$1" 2>/dev/null)
+  fi
+  if [ -z "$_dsz" ]; then
+    _n=$(readlink -f "$1" 2>/dev/null)
+    _n=${_n##*/}
+    if [ -n "$_n" ] && [ -r "/sys/class/block/$_n/size" ]; then
+      _dsz=$(( $(cat "/sys/class/block/$_n/size") * 512 ))
+    fi
+  fi
+  if [ -z "$_dsz" ] && [ -f "$1" ]; then
+    _dsz=$(stat -c%s "$1" 2>/dev/null)
+  fi
+  printf '%s\n' "${_dsz:-}"
+}
+
+B_REAL=$(dev_size "$BOOT_DEV")
+case "$B_REAL" in ''|*[!0-9]*) B_REAL="" ;; esac
+if [ -z "$B_REAL" ] || [ "$B_REAL" -le 0 ]; then
+  echo "boot size check: cannot read the size of $BOOT_DEV"
+  exit 17
+fi
+D_REAL=$(dev_size "$DTBO_DEV")
+case "$D_REAL" in ''|*[!0-9]*) D_REAL="" ;; esac
+if [ -z "$D_REAL" ] || [ "$D_REAL" -le 0 ]; then
+  echo "dtbo size check: cannot read the size of $DTBO_DEV"
+  exit 20
 fi
 
 # Print group, device and partition sizes from the liblp metadata of super.img.
@@ -162,9 +214,17 @@ FI_SUPER_IMAGE=$(fi_get SUPER_IMAGE) || { echo "super size check: FLASH-INFO has
 FI_GROUP=$(fi_get GROUP_NAME) || { echo "super size check: FLASH-INFO has no GROUP_NAME"; exit 13; }
 FI_GROUP_MAX=$(fi_get GROUP_MAX) || { echo "super size check: FLASH-INFO has no GROUP_MAX"; exit 13; }
 FI_COUNT=$(fi_get PARTITION_COUNT) || { echo "super size check: FLASH-INFO has no PARTITION_COUNT"; exit 13; }
+FI_BOOT_PARTITION=$(fi_get BOOT_PARTITION) || { echo "super size check: FLASH-INFO has no BOOT_PARTITION"; exit 13; }
+FI_BOOT_IMAGE=$(fi_get BOOT_IMAGE) || { echo "super size check: FLASH-INFO has no BOOT_IMAGE"; exit 13; }
+FI_DTBO_PARTITION=$(fi_get DTBO_PARTITION) || { echo "super size check: FLASH-INFO has no DTBO_PARTITION"; exit 13; }
+FI_DTBO_IMAGE=$(fi_get DTBO_IMAGE) || { echo "super size check: FLASH-INFO has no DTBO_IMAGE"; exit 13; }
 
-for v in "$FI_SUPER_PARTITION" "$FI_SUPER_IMAGE" "$FI_GROUP_MAX" "$FI_COUNT"; do
+for v in "$FI_SUPER_PARTITION" "$FI_SUPER_IMAGE" "$FI_GROUP_MAX" "$FI_COUNT" \
+         "$FI_BOOT_PARTITION" "$FI_BOOT_IMAGE" "$FI_DTBO_PARTITION" "$FI_DTBO_IMAGE"; do
   is_num "$v" || { echo "super size check: FLASH-INFO has a non-numeric size/count '$v'"; exit 13; }
+done
+for v in "$FI_BOOT_PARTITION" "$FI_BOOT_IMAGE" "$FI_DTBO_PARTITION" "$FI_DTBO_IMAGE"; do
+  [ "$v" -gt 0 ] || { echo "super size check: FLASH-INFO has a zero boot/dtbo size"; exit 13; }
 done
 [ "$FI_GROUP" = "main" ] || {
   echo "super size check: FLASH-INFO GROUP_NAME is '$FI_GROUP', want main"
@@ -217,7 +277,43 @@ if [ "$ZSZ" != "$FI_SUPER_IMAGE" ]; then
   exit 14
 fi
 
+if [ "$B_REAL" != "$FI_BOOT_PARTITION" ]; then
+  echo "boot size check: FLASH-INFO BOOT_PARTITION is $FI_BOOT_PARTITION bytes, the real boot partition is $B_REAL bytes"
+  exit 18
+fi
+if [ "$FI_BOOT_IMAGE" -gt "$B_REAL" ]; then
+  echo "boot size check: boot.img needs $FI_BOOT_IMAGE bytes, the boot partition has $B_REAL bytes"
+  exit 18
+fi
+BSZ=$(unzip -l "$Z" boot.img 2>/dev/null | awk '$4 == "boot.img" { print $1; exit }')
+if [ -z "$BSZ" ] || ! is_num "$BSZ"; then
+  echo "boot size check: boot.img is not in $Z"
+  exit 18
+fi
+if [ "$BSZ" != "$FI_BOOT_IMAGE" ]; then
+  echo "boot size check: FLASH-INFO BOOT_IMAGE is $FI_BOOT_IMAGE bytes, boot.img in the zip is $BSZ bytes"
+  exit 18
+fi
+if [ "$D_REAL" != "$FI_DTBO_PARTITION" ]; then
+  echo "dtbo size check: FLASH-INFO DTBO_PARTITION is $FI_DTBO_PARTITION bytes, the real dtbo partition is $D_REAL bytes"
+  exit 21
+fi
+if [ "$FI_DTBO_IMAGE" -gt "$D_REAL" ]; then
+  echo "dtbo size check: dtbo.img needs $FI_DTBO_IMAGE bytes, the dtbo partition has $D_REAL bytes"
+  exit 21
+fi
+DSZ=$(unzip -l "$Z" dtbo.img 2>/dev/null | awk '$4 == "dtbo.img" { print $1; exit }')
+if [ -z "$DSZ" ] || ! is_num "$DSZ"; then
+  echo "dtbo size check: dtbo.img is not in $Z"
+  exit 21
+fi
+if [ "$DSZ" != "$FI_DTBO_IMAGE" ]; then
+  echo "dtbo size check: FLASH-INFO DTBO_IMAGE is $FI_DTBO_IMAGE bytes, dtbo.img in the zip is $DSZ bytes"
+  exit 21
+fi
+
 echo "super size check: partition $REAL bytes, image $EXPECTED bytes, FLASH-INFO format $FI_FORMAT version $FI_VERSION"
+echo "boot/dtbo size check: boot $B_REAL bytes (image $BSZ), dtbo $D_REAL bytes (image $DSZ)"
 
 if [ "$REAL" -lt "$EXPECTED" ]; then
   echo "super size check: TOO SMALL, the image needs $EXPECTED bytes and the partition has $REAL"
@@ -252,5 +348,5 @@ for p in system system_ext product mi_ext vendor odm; do
   fi
 done
 
-echo "super size check: ok, FLASH-INFO matches the table; $(( (REAL - EXPECTED) / 1048576 )) MiB stay free"
+echo "super size check: ok, FLASH-INFO matches the table; $(( (REAL - EXPECTED) / 1048576 )) MiB stay free; boot and dtbo sizes match"
 exit 0

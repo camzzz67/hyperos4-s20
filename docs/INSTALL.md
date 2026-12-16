@@ -2,28 +2,47 @@
 
 This guide describes the TWRP shell zip for the Galaxy S20 `x1s`
 (SM-G980F / SM-G981B, Exynos 990). Target branding:
-**`for x1s by tt:@flobrg59`**. Full release record:
-[`docs/RELEASE-HYPEROS4.md`](RELEASE-HYPEROS4.md).
+**`for x1s by tt:@flobrg59`**. Full release records:
+[`docs/RELEASE-HYPEROS4-CHINA.md`](RELEASE-HYPEROS4-CHINA.md) (China) and
+[`docs/RELEASE-HYPEROS4.md`](RELEASE-HYPEROS4.md) (Global).
 
-> **Publication status.** Published on 16 December 2026 as GitHub release
-> [`v1-hyperos4`](https://github.com/camzzz67/hyperos4-s20/releases/tag/v1-hyperos4)
-> and on GoFile: <https://gofile.io/d/TjKWW67I>. This is the rebuilt zip whose installer
-> chain is aligned on `originos7-s20`: `check-super.sh` and
-> `install-logical.sh` validate `FLASH-INFO.txt`, the real `super` partition
-> and the liblp table before any write. Phone confirmation on a physical `x1s`
-> has not been done; the phone steps below are the confirmation plan.
+> **Publication status.** Published on 16 December 2026 as two separate
+> releases: **China** `v1-hyperos4-china`
+> ([GitHub](https://github.com/camzzz67/hyperos4-s20/releases/tag/v1-hyperos4-china),
+> [GoFile](https://gofile.io/d/JBdFtiqH), base `OS4.0.8.0.XPCCNXM`) and
+> **Global** `v1-hyperos4`
+> ([GitHub](https://github.com/camzzz67/hyperos4-s20/releases/tag/v1-hyperos4),
+> [GoFile](https://gofile.io/d/TjKWW67I), base `OS4.0.1.0.XPCMIXM`). Both
+> use the same corrected installer chain: `check-super.sh` and
+> `install-logical.sh` validate `FLASH-INFO.txt`, the real `super`, `boot`
+> and `dtbo` partitions, the image sizes and the liblp table before any
+> write. **Neither ROM has booted on a Galaxy S20**: no phone was used and
+> nothing was flashed. Phone confirmation on a physical `x1s` has not been
+> done; the phone steps below are the confirmation plan for both.
 
 ## 1. Package
 
+**China release `v1-hyperos4-china`** (base `OS4.0.8.0.XPCCNXM`):
+
 | Item | Value |
 |---|---:|
-| File | `work/HyperOS4-S20.zip` |
+| File | `HyperOS4-S20.zip` |
+| Size | 9 424 529 990 bytes |
+| SHA-256 | `7bedebef3552f70aee73e877f5996d21d8f9c048dab3a0947e16e12e47795a0e` |
+| MD5 | `5f24ad243b11db7a2d5fc28c78637241` |
+| Audit | PASS, 36 checks, 0 blocking problems |
+
+**Global release `v1-hyperos4`** (base `OS4.0.1.0.XPCMIXM`):
+
+| Item | Value |
+|---|---:|
+| File | `HyperOS4-S20.zip` |
 | Size | 9 437 111 920 bytes |
 | SHA-256 | `4340add8de227fb645f3843c4cb20014dfed88cef8929a2e7b28be31a0706be7` |
 | MD5 | `bdd0963c15e17ffd1e2d6d8279bc72c3` |
 | Audit | PASS, 36 checks, 0 blocking problems |
 
-Use the values above, or compute them yourself:
+Use the values for your release, or compute them yourself:
 
 ```sh
 sha256sum HyperOS4-S20.zip
@@ -66,9 +85,10 @@ What the zip writes:
 - `boot.img` to `/dev/block/by-name/boot`;
 - `dtbo.img` to `/dev/block/by-name/dtbo`.
 
-Before the first write, it checks `FLASH-INFO.txt`, the real `super`
-partition, the liblp table of `super.img`, the `boot`/`dtbo` entry bounds and
-the source SHA-256 of `super.img`, `boot.img` and `dtbo.img`. It then backs up
+Before the first write, it checks `FLASH-INFO.txt`, the real `super`, `boot`
+and `dtbo` partitions and their image sizes, the liblp table of `super.img`,
+the `boot`/`dtbo` entry bounds and the source SHA-256 of `super.img`, `boot.img`
+and `dtbo.img`. It then backs up
 the current `boot` and `dtbo` once to `/sdcard/HyperOS4-backup/` (fallback
 `/tmp/HyperOS4-backup` only when `/sdcard` is not mounted). It does **not**
 write `vbmeta`, `metadata`, `userdata`, bootloader, recovery, modem or EFS,
@@ -190,12 +210,14 @@ animation:
    matches that line. A failure stops with code 37/41/44 before any write.
 4. `check-super.sh` reads `FLASH-INFO.txt` from the zip and checks `FORMAT=1`,
    `VERSION`, `SUPER_PARTITION`, `SUPER_IMAGE`, `GROUP_NAME=main`,
-   `GROUP_MAX`, `PARTITION_COUNT=6` and the six `PARTITION name size` lines.
-   It reads the real `/dev/block/by-name/super` size, the `super.img` entry
-   size and the liblp table of `super.img` (device `super`, group `main`,
-   six partition names and sizes). It returns 0 or a distinct refusal code
-   10 to 15; `update-binary` propagates that code directly. Nothing is
-   written on refusal.
+   `GROUP_MAX`, `PARTITION_COUNT=6`, the six `PARTITION name size` lines and
+   the `BOOT_PARTITION`, `BOOT_IMAGE`, `DTBO_PARTITION` and `DTBO_IMAGE`
+   sizes. It reads the real `/dev/block/by-name/super`, `boot` and `dtbo`
+   partition sizes, the `super.img`, `boot.img` and `dtbo.img` entry sizes
+   and the liblp table of `super.img` (device `super`, group `main`, six
+   partition names and sizes). It returns 0 or a distinct refusal code
+   10 to 15 for `super` and 16 to 21 for `boot`/`dtbo`; `update-binary`
+   propagates that code directly. Nothing is written on refusal.
 5. `install-logical.sh` repeats the `FLASH-INFO.txt`, partition and liblp
    table checks (codes 47, 48, 49), checks the `super.img` fingerprint in
    `images.sha256` (code 41), verifies the source SHA-256 of `super.img`
@@ -209,8 +231,9 @@ animation:
 
 ### Error codes
 
-Each cause has its own code. `check-super.sh` exits 10 to 15 directly and
-`update-binary` propagates those codes; they are no longer merged into code 3.
+Each cause has its own code. `check-super.sh` exits 10 to 15 for `super` and
+16 to 21 for `boot`/`dtbo` directly, and `update-binary` propagates those codes;
+they are no longer merged into code 3.
 
 | Code | Meaning | What to do |
 |---:|---|---|
@@ -222,6 +245,12 @@ Each cause has its own code. `check-super.sh` exits 10 to 15 directly and
 | 13 | `FLASH-INFO.txt` absent, invalid, unsupported `FORMAT`/`VERSION`, or missing/duplicate fields (`check-super.sh`) | Nothing written; use the complete published zip and verify its SHA-256 |
 | 14 | `FLASH-INFO.txt` size differs from the real partition, the zip entry or the built size, or partitions exceed `GROUP_MAX` (`check-super.sh`) | Nothing written; the zip or phone does not match; verify the published SHA-256 |
 | 15 | liblp table missing or differs from `FLASH-INFO.txt` (device, group, count, names or sizes) (`check-super.sh`) | Nothing written; the super image is not the expected table; verify the published SHA-256 |
+| 16 | No `/dev/block/by-name/boot` (`check-super.sh`) | Nothing written; the phone or recovery does not match this package |
+| 17 | Size of `boot` cannot be read (`check-super.sh`) | Nothing written; check TWRP and retry |
+| 18 | Boot size differs from `FLASH-INFO.txt` or the real `boot` partition, or `boot.img` is bigger than the partition (`check-super.sh`) | Nothing written; verify the published SHA-256 and that the phone matches the package |
+| 19 | No `/dev/block/by-name/dtbo` (`check-super.sh`) | Nothing written; the phone or recovery does not match this package |
+| 20 | Size of `dtbo` cannot be read (`check-super.sh`) | Nothing written; check TWRP and retry |
+| 21 | Dtbo size differs from `FLASH-INFO.txt` or the real `dtbo` partition, or `dtbo.img` is bigger than the partition (`check-super.sh`) | Nothing written; verify the published SHA-256 and that the phone matches the package |
 | 30 | Logical partition missing from the super table (per-image route) | Use the full zip with `super.img`; report the log |
 | 31 | `dm` device exists but its name is not the expected one (reserved) | Stop; check TWRP and the log |
 | 32 | Partition path is not a block device | Stop; check TWRP and the log |

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Semantic release checks for the HyperOS 4 x1s TWRP zip.
+"""Semantic release checks for the HyperOS 4 China x1s TWRP zip.
+
+Base: China OTA OS4.0.8.0.XPCCNXM (pudding). These constants are the China
+build values measured from the final images, not the Global release values.
 
 Reads the zip alone (no intermediate image, no images.sha256) and checks:
   1. the liblp table in super.img: six partitions, names, sizes, group;
@@ -19,7 +22,8 @@ Exit status: 0 all checks pass, 1 at least one check fails, 2 usage error.
 
 Dependencies available on the build/audit host: python3, openssl, debugfs,
 fsck.erofs and dump.erofs (in PATH, or erofs-utils in work/verify/sysroot),
-and liblz4 for the legacy LZ4 ramdisk.
+and liblz4 for the legacy LZ4 ramdisk. When dump.erofs has no --cat option,
+cat_erofs falls back to fsck.erofs extraction.
 """
 
 import ctypes
@@ -38,21 +42,21 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Documented final super table (docs/SUPER-ASSEMBLY.md).
+# Documented final China super table (docs/BUILD-CHINA.md section 5).
 EXPECTED_GROUP = "main"
-EXPECTED_GROUP_MAX = 9435086848
+EXPECTED_GROUP_MAX = 9370075136
 EXPECTED_DEVICE_SIZE = 9437184000
 EXPECTED_PARTITIONS = {
-    "system": (745537536, 2048),
-    "system_ext": (720371712, 1458176),
-    "product": (3873439744, 2865152),
-    "mi_ext": (1202716672, 10430464),
-    "vendor": (250609664, 12779520),
-    "odm": (1048576, 13268992),
+    "system": (970981376, 2048),
+    "system_ext": (804257792, 1898496),
+    "product": (5522849792, 3469312),
+    "mi_ext": (458227712, 14256128),
+    "vendor": (250609664, 15151104),
+    "odm": (1048576, 15640576),
 }
 NEEDED_PARTITIONS = ("system", "vendor", "mi_ext")
 
-# Documented APEX and BPF values (docs/FIXES.md sections 2, 3 and 8).
+# Documented China APEX and BPF values (docs/BUILD-CHINA.md sections 2 and 7).
 APEX_PATH_IN_SYSTEM = "system/apex/com.android.tethering.apex"
 APEX_CERT_SHA256 = (
     "c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8"
@@ -60,15 +64,15 @@ APEX_CERT_SHA256 = (
 APEX_PUBKEY_SHA256 = (
     "7728e30f50bfa5cea165f473175a08803f6a8346642b5aa10913e9d9e6defef6"
 )
-APEX_PAYLOAD_SIZE = 30027776
+APEX_PAYLOAD_SIZE = 39145472
 APEX_MANIFEST_PACKAGE = "com.android.tethering"
 BPF_CHECKS = (
-    ("bin/netbpfload", 102400, 0xA570, "09000014"),
-    ("bin/netbpfload", 102400, 0xA5A4, "06000014"),
-    ("bin/netbpfload", 102400, 0xA5CC, "09000014"),
-    ("lib64/libnetd_updatable.so", 103160, 0x92F4, "e4000014"),
-    ("etc/bpf/mainline/netd.o", 460272, 0x2944C, "000001"),
-    ("etc/bpf/mainline/netd.o", 460272, 0x29B54, "000001"),
+    ("bin/netbpfload", 102536, 0xC0A4, "09000014"),
+    ("bin/netbpfload", 102536, 0xC0D8, "06000014"),
+    ("bin/netbpfload", 102536, 0xC100, "09000014"),
+    ("lib64/libnetd_updatable.so", 103648, 0x91C4, "34000014"),
+    ("etc/bpf/mainline/netd.o", 510600, 0x2D80C, "000001"),
+    ("etc/bpf/mainline/netd.o", 510600, 0x2DE60, "000001"),
 )
 
 BRANDING_LINE = "ro.mi.os.version.incremental=for x1s by tt:@flobrg59"
@@ -413,10 +417,23 @@ def cat_erofs(image, path):
     tool, env = erofs_tool("dump.erofs")
     r = subprocess.run([tool, "--path=%s" % path, "--cat", str(image)],
                        env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    if r.returncode != 0:
-        raise RuntimeError("dump.erofs --cat %s failed rc=%d: %s" % (
-            path, r.returncode, r.stderr.decode("utf-8", "replace")[-300:]))
-    return r.stdout
+    if r.returncode == 0:
+        return r.stdout
+    first_err = r.stderr.decode("utf-8", "replace")[-300:]
+    # Older erofs-utils (1.7.x) has no --cat option. Fall back to extracting
+    # the image next to it with fsck.erofs, then read the requested file.
+    tmp = Path(tempfile.mkdtemp(prefix=".cat-",
+                                dir=str(Path(image).resolve().parent)))
+    try:
+        extract_erofs(image, tmp)
+        target = tmp / path.lstrip("/")
+        if not target.is_file():
+            raise RuntimeError("dump.erofs --cat %s failed rc=%d: %s; "
+                               "extracted image has no %s" % (
+                                   path, r.returncode, first_err, path))
+        return target.read_bytes()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 # ---------------------------------------------------------- APEX signature
@@ -593,8 +610,8 @@ def check_bpf(apex_payload, workdir):
                 inner, offset, got, want_hex))
     if problems:
         return False, "; ".join(problems)
-    return True, "netbpfload@0xa570/0xa5a4/0xa5cc=09/06/09..., " \
-                 "libnetd_updatable.so@0x92f4=e4000014, netd.o@0x2944c/0x29b54=000001"
+    return True, "netbpfload@0xc0a4/0xc0d8/0xc100=09/06/09..., " \
+                 "libnetd_updatable.so@0x91c4=34000014, netd.o@0x2d80c/0x2de60=000001"
 
 
 # ------------------------------------------------------------ ELF NEEDED
@@ -765,14 +782,17 @@ def check_selinux(system_tree, vendor_tree):
                           if "hyos_displayfeature_service" in l)
     perf_rules = sum(1 for l in allows if "hyos_perf" in l)
     perf_service = sum(1 for l in allows if "hyos_perf_service" in l)
+    # China vendor_sepolicy.cil has 24 displayfeature, 23 perf and 5
+    # perf-service allow rules (Global has 26/26/6). The fingerprint counts
+    # and the 163 displayfeature property contexts are the same as Global.
     counts = {
         "IFingerprint": (fp_domain, 38),
         "IXiaomiFingerprint": (fp_ext, 3),
         "fingerprint_union": (fp_union, 40),
-        "IDisplayFeature": (display_rules, 26),
+        "IDisplayFeature": (display_rules, 24),
         "displayfeature_service": (display_service, 3),
-        "IPerf/IUniperf": (perf_rules, 26),
-        "hyos_perf_service": (perf_service, 6),
+        "IPerf/IUniperf": (perf_rules, 23),
+        "hyos_perf_service": (perf_service, 5),
     }
     for label, (got, want) in counts.items():
         if got != want:
