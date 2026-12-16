@@ -63,6 +63,23 @@ zips were hashed and checked by `tools/release/verify-zip.sh` as recorded
 below. If the GoFile stream becomes reachable, re-download and check against
 the SHA-256 and MD5 in section 1 and in `docs/DOWNLOAD.md`.
 
+**Recheck on 16 December 2026.** A new stream download of the China zip was
+attempted from `https://gofile.io/d/NYGyvabR`. DNS returned
+`23.237.53.186` and `160.202.167.55`, but TCP port 443 timed out for
+`gofile.io`, `api.gofile.io` and `upload.gofile.io` (curl exit 28, HTTP code
+000); `store10.gofile.io` IPv6 was unreachable from the VM. No HTTP response
+was received, so no stream was written and no second SHA-256 was computed;
+this is recorded as a network limit, not as a hash mismatch. The upload
+response and the GitHub release body still carry the published values.
+
+**Release page check.** `GITHUB_GET_A_RELEASE` for `v2-hyperos4-china` (release
+id `485121404`) returned a body containing
+`https://gofile.io/d/NYGyvabR`, `HyperOS4-S20-china.zip`, size
+`9 424 530 667` bytes, SHA-256
+`6b6e457abc7ed61b6348947c1865561508439a9114ce7ff6076bb8db8a2f5e14` and MD5
+`73eeb22b03db52996ee0b9bce787fc86`. The release and link were not changed
+because no zip changed.
+
 ## 3. Offline checks on the published zips
 
 - `bash tools/audit-zip.sh <zip> --deep`: **PASS — 36 checks passed, 0 blocking
@@ -149,3 +166,31 @@ deleted.
   `docs/RELEASE-HYPEROS4-CHINA.md`, `docs/RELEASE-HYPEROS4.md`, `README.md`,
   `reports/RELEASE-CHECKLIST.md`, plus the two new URL files and this report.
 - No zip is committed to git; the 9.4 GB files remain on GoFile.
+
+## 6. Post-publication static boot checks (16 December 2026)
+
+No phone was used, nothing was flashed, and no zip, image, tag or release was
+changed. The full proof is in `docs/STATE.md` section 10.
+
+- **Fstab:** AOSP Android 17 `FirstStageMount::Create()` calls
+  `ReadDefaultFstab()` -> `GetFstabPath()`, which checks
+  `/odm/etc/fstab.`, `/vendor/etc/fstab.`, then `/system/etc/fstab.`. The boot
+  ramdisk contains only `system/etc/fstab.exynos990` (3 168 bytes, SHA-256
+  `d0a034c30ff85b59226885a4fa8c362eb1c4f602bffac28b38c25c85bd4c1ee6`) and
+  the DTB sets `androidboot.hardware=exynos990`, so first stage reads the
+  six-row ramdisk fstab and mounts all six logical partitions. Vendor init
+  runs `mount_all /vendor/etc/fstab.exynos990`, but
+  `fs_mgr_mount_all()` skips every `first_stage_mount` row, so the four-row
+  vendor fstab (SHA-256
+  `369d8a6bff4463644836bb5202248aa97ffa28ed278ae2a09ae7fd999464398c`,
+  identical in both vendor images) does not remove `odm` or `mi_ext`.
+- **Drivers:** the China kernel config (extracted with
+  `scripts/extract-ikconfig`, SHA-256
+  `c3708f78c7e4a82aa081390849e24b9200f5aef0a5ed35597e148bf28d7fb51d`, same
+  as Global) has 2 109 `=y`, 0 `=m`, 3 360 not set. No `.ko` file exists in
+  the ramdisk or vendor trees, and no init script calls `insmod`/`modprobe`.
+  The boot build does not expect external modules; probe and hardware
+  behaviour of the built-in drivers remain to be verified on a phone.
+- **GoFile and release:** retry of the China stream hit TCP 443 timeouts, so
+  no second download hash was obtained; the release `v2-hyperos4-china` body
+  still matches the published GoFile link, size, SHA-256 and MD5.
