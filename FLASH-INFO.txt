@@ -1,19 +1,33 @@
 HyperOS 4 for Galaxy S20 (x1s, SM-G981B) - TWRP shell zip
 Branding: for x1s by tt:@flobrg59
-Build date: 15 December 2026
+Zip rebuild date: 16 December 2026
+
+FORMAT=1
+VERSION=v1-hyperos4
+SUPER_PARTITION=9437184000
+SUPER_IMAGE=9382658048
+GROUP_NAME=main
+GROUP_MAX=9435086848
+PARTITION_COUNT=6
+PARTITION system 745537536
+PARTITION system_ext 720371712
+PARTITION product 3873439744
+PARTITION mi_ext 1202716672
+PARTITION vendor 250609664
+PARTITION odm 1048576
 
 IMAGES IN THIS ZIP
-super.img  9382658048 bytes  SHA-256 2c7e72af5a5272cebc3c85b3b38c15caf86fbb947d694a79c6c5b44e057eca1e
-boot.img   46051328 bytes  SHA-256 f8e23cd9e0f8e5cfe6705965f888321f604a25539197a8b40c6fc4163396ba56
-dtbo.img   8388608 bytes  SHA-256 a3c084c0d544939c6df306ea33d484498dcdc480bce5539df9b05192bfb6a2bf
+super.img 9382658048 bytes SHA-256 2c7e72af5a5272cebc3c85b3b38c15caf86fbb947d694a79c6c5b44e057eca1e
+boot.img 46051328 bytes SHA-256 f8e23cd9e0f8e5cfe6705965f888321f604a25539197a8b40c6fc4163396ba56
+dtbo.img 8388608 bytes SHA-256 a3c084c0d544939c6df306ea33d484498dcdc480bce5539df9b05192bfb6a2bf
 
 LOGICAL PARTITIONS IN super.img (group main, readonly, 1 MiB alignment)
-system     745537536 bytes
+system 745537536 bytes
 system_ext 720371712 bytes
-product    3873439744 bytes
-mi_ext     1202716672 bytes
-vendor     250609664 bytes
-odm        1048576 bytes
+product 3873439744 bytes
+mi_ext 1202716672 bytes
+vendor 250609664 bytes
+odm 1048576 bytes
 super partition total: 9437184000 bytes
 super.img size: 9382658048 bytes (52 MiB margin below the device partition)
 
@@ -21,21 +35,27 @@ WHAT THE INSTALLER WRITES
 super.img -> /dev/block/by-name/super (one pass, then SHA-256 readback)
 boot.img  -> /dev/block/by-name/boot
 dtbo.img  -> /dev/block/by-name/dtbo
-It backs up boot and dtbo first and never writes vbmeta, metadata,
-userdata, bootloader, recovery, modem or EFS.
+Before any write it checks FLASH-INFO.txt, the real super partition and the liblp table;
+it checks the source SHA-256 of super.img, boot.img and dtbo.img before writing, backs up
+boot and dtbo once, and never writes vbmeta, metadata, userdata, bootloader, recovery,
+modem or EFS.
 
 LOGS AND BACKUPS
 /tmp/hyperos4-update-binary.log
 /tmp/hyperos4-install-logical.log
 /sdcard/HyperOS4-backup/boot.img
 /sdcard/HyperOS4-backup/dtbo.img
+(backup falls back to /tmp/HyperOS4-backup only when /sdcard is not mounted)
 
 EXIT CODES
 0   all images written and read back
-3   wrong model, unreadable zip, missing entry or tool, or check-super.sh refusal
+3   wrong model, unreadable zip, missing entry or tool; nothing written
 10  super partition too small (check-super.sh)
 11  no super partition (check-super.sh)
 12  super partition size unreadable (check-super.sh)
+13  FLASH-INFO.txt absent, invalid, unsupported FORMAT or VERSION (check-super.sh)
+14  FLASH-INFO.txt size differs from real partition, zip or expected size (check-super.sh)
+15  liblp table missing or differs from FLASH-INFO.txt (check-super.sh)
 30  logical partition missing from the super table (per-image route)
 31  dm device name mismatch (reserved)
 32  partition path is not a block device
@@ -43,19 +63,23 @@ EXIT CODES
 34  logical image missing or empty (per-image route)
 35  logical image bigger than its partition (per-image route)
 36  dd failed while writing a partition
-37  readback SHA-256 differs from images.sha256
+37  source or readback SHA-256 differs from images.sha256 (boot, dtbo or per-image)
 38  zeroing a logical partition tail failed (per-image route)
 39  boot or dtbo backup failed; nothing was written
 40  zip path not set or not readable
-41  images.sha256 has no line for an image
+41  images.sha256 has no line for an image; nothing written
 42  no super partition or not a block device
 43  super partition size unreadable
-44  super.img bigger than the super partition
+44  image bigger than its partition; nothing written (super, boot or dtbo)
 45  writing super.img failed
-46  readback SHA-256 of super differs from images.sha256
+46  super source or readback SHA-256 differs from images.sha256
+47  FLASH-INFO.txt absent, invalid or inconsistent (install-logical.sh)
+48  FLASH-INFO.txt super sizes differ from real partition or zip (install-logical.sh)
+49  liblp table missing or differs from FLASH-INFO.txt (install-logical.sh)
 
 INSTALL NOTES
-Use TWRP with unzip, dd, sha256sum and blockdev (reference: TWRP ArtisanROM 3.7.1_12).
+Use TWRP with unzip, dd, sha256sum, od, awk, stat and blockdev (reference: TWRP ArtisanROM 3.7.1_12).
 Format Data in TWRP erases /sdcard; copy the zip to a microSD card if possible.
-Phone confirmation is expected on a physical x1s before publication.
+Phone confirmation is expected on a physical x1s; the ROM has not yet booted on a phone.
 See docs/INSTALL.md for the full procedure and recovery paths.
+See docs/BOOT-DIAGNOSTIC.md for first-boot capture and bootloop diagnosis.
