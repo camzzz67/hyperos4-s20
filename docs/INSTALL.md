@@ -6,47 +6,55 @@ This guide describes the TWRP shell zip for the Galaxy S20 `x1s`
 [`docs/RELEASE-HYPEROS4-CHINA.md`](RELEASE-HYPEROS4-CHINA.md) (China) and
 [`docs/RELEASE-HYPEROS4.md`](RELEASE-HYPEROS4.md) (Global).
 
-> **Publication status.** Published on 16 December 2026 as two separate
-> releases: **China** `v1-hyperos4-china`
-> ([GitHub](https://github.com/camzzz67/hyperos4-s20/releases/tag/v1-hyperos4-china),
-> [GoFile](https://gofile.io/d/JBdFtiqH), base `OS4.0.8.0.XPCCNXM`) and
-> **Global** `v1-hyperos4`
-> ([GitHub](https://github.com/camzzz67/hyperos4-s20/releases/tag/v1-hyperos4),
-> [GoFile](https://gofile.io/d/TjKWW67I), base `OS4.0.1.0.XPCMIXM`). Both
-> use the same corrected installer chain: `check-super.sh` and
+> **Publication status.** Published on 16 December 2026 as the corrected
+> **v2** releases, China first: **China** `v2-hyperos4-china`
+> ([GitHub](https://github.com/camzzz67/hyperos4-s20/releases/tag/v2-hyperos4-china),
+> [GoFile](https://gofile.io/d/NYGyvabR), base `OS4.0.8.0.XPCCNXM`) and
+> **Global** `v2-hyperos4`
+> ([GitHub](https://github.com/camzzz67/hyperos4-s20/releases/tag/v2-hyperos4),
+> [GoFile](https://gofile.io/d/mIOZANBm), base `OS4.0.1.0.XPCMIXM`). Both
+> zips contain the corrected 64-bit installer chain: `check-super.sh` and
 > `install-logical.sh` validate `FLASH-INFO.txt`, the real `super`, `boot`
 > and `dtbo` partitions, the image sizes and the liblp table before any
-> write. **Neither ROM has booted on a Galaxy S20**: no phone was used and
-> nothing was flashed. Phone confirmation on a physical `x1s` has not been
-> done; the phone steps below are the confirmation plan for both.
+> write, and `update-binary` is the shell installer without `OUTFD`, `ui_print`
+> or `>&35`. Their internal `FLASH-INFO.txt` keeps `VERSION=v1-hyperos4-china` /
+> `VERSION=v1-hyperos4` because no zip was rebuilt; the older v1 zips remain
+> archived unchanged with the old 32-bit scripts (codes 13 and 47).
+> **Neither ROM has booted on a Galaxy S20**: no phone was used and
+> nothing was flashed. TWRP installation, mounting of the six logical
+> partitions, first boot, display, touch, radio, audio, cameras, fingerprint,
+> Wi-Fi, Bluetooth and calls remain unproven; the phone steps below are the
+> confirmation plan for both v2 zips.
 
 ## 1. Package
 
-**China release `v1-hyperos4-china`** (base `OS4.0.8.0.XPCCNXM`):
+**China v2 release `v2-hyperos4-china`** (base `OS4.0.8.0.XPCCNXM`, recommended):
 
 | Item | Value |
 |---|---:|
-| File | `HyperOS4-S20.zip` |
-| Size | 9 424 529 990 bytes |
-| SHA-256 | `7bedebef3552f70aee73e877f5996d21d8f9c048dab3a0947e16e12e47795a0e` |
-| MD5 | `5f24ad243b11db7a2d5fc28c78637241` |
+| File | `HyperOS4-S20-china.zip` |
+| Size | 9 424 530 667 bytes |
+| SHA-256 | `6b6e457abc7ed61b6348947c1865561508439a9114ce7ff6076bb8db8a2f5e14` |
+| MD5 | `73eeb22b03db52996ee0b9bce787fc86` |
+| FLASH-INFO.txt | 4 486 bytes, SHA-256 `003d853c6a60af958123b4751a7c56ff936c02777c3fcb407b05503f4ece473d`, internal `VERSION=v1-hyperos4-china` |
 | Audit | PASS, 36 checks, 0 blocking problems |
 
-**Global release `v1-hyperos4`** (base `OS4.0.1.0.XPCMIXM`):
+**Global v2 release `v2-hyperos4`** (base `OS4.0.1.0.XPCMIXM`):
 
 | Item | Value |
 |---|---:|
-| File | `HyperOS4-S20.zip` |
-| Size | 9 437 111 920 bytes |
-| SHA-256 | `4340add8de227fb645f3843c4cb20014dfed88cef8929a2e7b28be31a0706be7` |
-| MD5 | `bdd0963c15e17ffd1e2d6d8279bc72c3` |
+| File | `HyperOS4-S20-global.zip` |
+| Size | 9 437 113 435 bytes |
+| SHA-256 | `1e4cbf3cc867085ba1f27a97bea85148688c596dab912c94d4d40a51318ea2a3` |
+| MD5 | `069d9ae447e1261d4521f6b3c45263d0` |
+| FLASH-INFO.txt | 4 369 bytes, SHA-256 `745bbca8c141c48c234069f5f0cebd47ac7f1e10a1a7a3d14e9b1688f9d9873e`, internal `VERSION=v1-hyperos4` |
 | Audit | PASS, 36 checks, 0 blocking problems |
 
-Use the values for your release, or compute them yourself:
+Use the values for your v2 release, or compute them yourself:
 
 ```sh
-sha256sum HyperOS4-S20.zip
-md5sum HyperOS4-S20.zip
+sha256sum HyperOS4-S20-china.zip   # or HyperOS4-S20-global.zip
+md5sum HyperOS4-S20-china.zip     # or HyperOS4-S20-global.zip
 ```
 
 Supported phone: Samsung Galaxy S20 `x1s` — SM-G980F and SM-G981B.
@@ -242,7 +250,7 @@ they are no longer merged into code 3.
 | 10 | `super` partition smaller than `super.img` (`check-super.sh`) | Nothing written; do not retry on this phone |
 | 11 | No `/dev/block/by-name/super` (`check-super.sh`) | Nothing written; the phone or recovery does not match this package |
 | 12 | Size of `super` cannot be read (`check-super.sh`) | Nothing written; check TWRP and retry |
-| 13 | `FLASH-INFO.txt` absent, invalid, unsupported `FORMAT`/`VERSION`, or missing/duplicate fields (`check-super.sh`). On the published `v1-hyperos4-china`, code `13` can also be the old `check-super.sh` 32-bit comparison: `product=5522849792` becomes negative and prints `super size check: FLASH-INFO PARTITION product is zero`. | Nothing written; use the complete published zip and verify its SHA-256. For the `v1-hyperos4-china` overflow refusal, wait for the next build or use the workaround in section 6.1 of [`docs/FLASH-PLAN.md`](FLASH-PLAN.md) (does not modify the zip or `images.sha256`). |
+| 13 | `FLASH-INFO.txt` absent, invalid, unsupported `FORMAT`/`VERSION`, or missing/duplicate fields (`check-super.sh`). On the archived v1 zips, code `13` can also be the old 32-bit comparison: China `product=5522849792` or Global `product=3873439744` becomes negative and prints `super size check: FLASH-INFO PARTITION product is zero`. | Nothing written; use the complete v2 zip and verify its SHA-256. For the archived-v1 overflow refusal, see section 6.1 of [`docs/FLASH-PLAN.md`](FLASH-PLAN.md). |
 | 14 | `FLASH-INFO.txt` size differs from the real partition, the zip entry or the built size, or partitions exceed `GROUP_MAX` (`check-super.sh`) | Nothing written; the zip or phone does not match; verify the published SHA-256 |
 | 15 | liblp table missing or differs from `FLASH-INFO.txt` (device, group, count, names or sizes) (`check-super.sh`) | Nothing written; the super image is not the expected table; verify the published SHA-256 |
 | 16 | No `/dev/block/by-name/boot` (`check-super.sh`) | Nothing written; the phone or recovery does not match this package |
@@ -268,7 +276,7 @@ they are no longer merged into code 3.
 | 44 | `super`, `boot` or `dtbo` image bigger than its partition | Nothing written; do not retry on this phone |
 | 45 | Writing `super.img` failed | Do not boot; restore `super` |
 | 46 | `super.img` source SHA-256 differs before write, or readback differs after write | Source mismatch: nothing written. Readback mismatch: do not boot; restore `super` |
-| 47 | `FLASH-INFO.txt` absent, invalid or inconsistent in `install-logical.sh`. In published `v1-hyperos4-china`, code `47` can also be the same 32-bit overflow (`FLASH-INFO PARTITION product is zero (code 47)`). | Nothing written; use the complete published zip and verify its SHA-256. For the `v1-hyperos4-china` overflow refusal, see section 6.1 of [`docs/FLASH-PLAN.md`](FLASH-PLAN.md). |
+| 47 | `FLASH-INFO.txt` absent, invalid or inconsistent in `install-logical.sh`. In the archived v1 zips, code `47` can also be the same 32-bit overflow (`FLASH-INFO PARTITION product is zero (code 47)`). | Nothing written; use the complete v2 zip and verify its SHA-256. For the archived-v1 overflow refusal, see section 6.1 of [`docs/FLASH-PLAN.md`](FLASH-PLAN.md). |
 | 48 | `FLASH-INFO.txt` super sizes differ from the real partition or zip in `install-logical.sh` | Nothing written; verify the published SHA-256 |
 | 49 | liblp table missing or differs from `FLASH-INFO.txt` in `install-logical.sh` | Nothing written; verify the published SHA-256 |
 

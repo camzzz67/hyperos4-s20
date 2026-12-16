@@ -1,8 +1,10 @@
 # HyperOS 4 (`x1s`) — release checklist
 
-> **Status (16 December 2026).** The rebuilt installer zip is published as
-> release `v1-hyperos4`; this page is kept as the release gate record for the
-> final zip and its later rebuild.
+> **Status (16 December 2026).** The rebuilt installer zips are published as
+> `v2-hyperos4-china` (China, first) and `v2-hyperos4`; the earlier v1
+> releases remain archived unchanged. This page is kept as the release gate
+> record for the final zip and its rebuilds; see `reports/PUBLISH-v2.md` for
+> the v2 publication evidence.
 
 Use this checklist on the **final** zip only: the build made after the
 `fixes/refusals` branch (BPF refusal fix) is merged into `main`. Do not
