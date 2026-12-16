@@ -1,0 +1,96 @@
+VERIFICATION OF THE PUBLISHED HYPEROS4-S20 ZIP
+Date: 16 December 2026 (UTC)
+Repository: camzzz67/hyperos4-s20, branch main
+Commit inspected: 7fd556f4b0ded0f001b69cf1313af56df86344d2
+Published page: https://gofile.io/d/TjKWW67I
+
+No phone was used, nothing was flashed, and no partition was written.
+
+1. DOWNLOAD AND BYTE COMPARISON
+--------------------------------
+The GoFile download endpoint was streamed directly through curl. Each 4 MiB
+chunk was hashed (SHA-256 and MD5), compared byte-for-byte with the local zip
+work/HyperOS4-S20.zip, and passed through AES-256-CTR into a temporary
+ciphertext file. No complete plaintext zip was written to disk: the only path
+with the zip name is a sparse stub of 0 allocated blocks, and the ciphertext
+was deleted after the checks. The stream stops and reports the offset of the
+first byte that differs from the local zip.
+
+HTTP status: 200 OK
+Downloaded size: 9 437 111 920 bytes (expected 9 437 111 920)
+Downloaded SHA-256: 4340add8de227fb645f3843c4cb20014dfed88cef8929a2e7b28be31a0706be7
+Expected SHA-256:   4340add8de227fb645f3843c4cb20014dfed88cef8929a2e7b28be31a0706be7
+Downloaded MD5: bdd0963c15e17ffd1e2d6d8279bc72c3
+Expected MD5:   bdd0963c15e17ffd1e2d6d8279bc72c3
+Stream comparison with local zip: identical (no differing byte, first_diff=null)
+Stream exit code: 0 (54.7 s)
+Evidence: work/download/stream-download.log, work/download/stream-result.json
+          work/download/download.headers
+
+2. ENTRIES EXTRACTED FROM THE DOWNLOADED ZIP
+-------------------------------------------
+The four entries were extracted from the streamed zip through the read-only
+decrypting view, then compared with the files at commit
+7fd556f4b0ded0f001b69cf1313af56df86344d2 (raw files fetched from GitHub).
+
+Entry in zip                              Zip size   Zip SHA-256                                                     Repo file                    Repo size  Repo SHA-256                                                    Equal
+META-INF/com/google/android/update-binary  6860      f1ce491a883c0e7e75a19e0b43d1433aceb94e3a5819b64a02c11e5bcd9e2243  assets/update-binary          6860       f1ce491a883c0e7e75a19e0b43d1433aceb94e3a5819b64a02c11e5bcd9e2243  YES
+install-logical.sh                        15809      c76ce1c2a75890abddf05e00d03a4d02447f48b31c754634b05ad85c1c8bfc77  assets/install-logical.sh    15809       c76ce1c2a75890abddf05e00d03a4d02447f48b31c754634b05ad85c1c8bfc77  YES
+check-super.sh                            10137      f7f0f369b6265e98a2ed0b8c7829247b19bf9e716d0882dabf6d37ac55f2d62b  assets/check-super.sh        10141       519751de2756cb236a0d7e8d4dc1e875e2a266e2632f2dc0456589bac8225356  see note
+FLASH-INFO.txt                             3791     3221e97f1effbbce73e487ce70b3126e26ce8e2791a850b29e5c8a27fe92934e  FLASH-INFO.txt                3791      3221e97f1effbbce73e487ce70b3126e26ce8e2791a850b29e5c8a27fe92934e  YES
+
+Note on check-super.sh: the repository file is the packaging template, with the
+line EXPECTED=EXPECTED_BYTES (documented in assets/check-super.sh and
+reports/RELEASE-CHECKLIST.md). The packaging step replaces EXPECTED_BYTES with
+the real super.img size 9382658048, which is 4 bytes shorter. After that exact
+substitution the template is 10137 bytes with SHA-256
+f7f0f369b6265e98a2ed0b8c7829247b19bf9e716d0882dabf6d37ac55f2d62b, byte-for-byte
+equal to the zip entry (cmp: YES). No other line differs.
+
+3. FLASH-INFO.TXT FROM THE DOWNLOADED ZIP
+-----------------------------------------
+FORMAT=1, VERSION=v1-hyperos4, GROUP_NAME=main, GROUP_MAX=9435086848,
+SUPER_PARTITION=9437184000, SUPER_IMAGE=9382658048, PARTITION_COUNT=6.
+Six partitions: system 745537536, system_ext 720371712, product 3873439744,
+mi_ext 1202716672, vendor 250609664, odm 1048576 bytes; sum 6793723904 bytes.
+super.img size and SHA-256, boot.img and dtbo.img size and SHA-256 match the
+zip. No before-publication or prepublication wording is present (the only phone
+statement is the factual note that the ROM has not yet booted on a phone).
+
+4. AUDIT VERDICTS ON THE DOWNLOADED ZIP
+---------------------------------------
+a) tools/audit-zip.sh (root release audit, 29 structural + 7 semantic checks)
+   AUDIT: PASS - 36 check(s) passed, 0 blocking problem(s)
+   Exit code: 0. Log: work/verify/logs/audit-published.log
+
+b) tools/audit/audit-zip.sh --deep (deep scan of super.img)
+   VERDICT: PASS - 23 check(s) passed, 3 warning(s)
+   Deep: read 9382658048 bytes, sha256 2c7e72af5a5272cebc3c85b3b38c15caf86fbb947d694a79c6c5b44e057eca1e
+   Deep: last non-zero byte at 6793728096, 2468 MiB of zero tail
+   Warnings (generic originos7 checks, not blocking): no boot backup reported
+   before the first write (the backup is in install-logical.sh); check-super.sh
+   covers super only; FLASH-INFO.txt "super partition total" line compared
+   against super.img size. Exit code: 0. Log: work/verify/logs/audit-published-deep.log
+
+c) tools/release/verify-zip.sh --announced-size 9437111920
+   --announced-sha256 4340add8de227fb645f3843c4cb20014dfed88cef8929a2e7b28be31a0706be7
+   VERIFY: PASS - the zip, its metadata and the announcement agree
+   Size 9437111920 and SHA-256 4340add8...0706be7 match docs/DOWNLOAD.md and
+   the announcement; all images.sha256, FLASH-INFO and metadata checks OK.
+   Exit code: 0. Log: work/verify/logs/verify-published.log
+   (This script was added, adapted from tools/release/verify-zip.sh of
+   camzzz67/originos7-s20 for the single-super HyperOS package.)
+
+5. EVIDENCE FILES
+-----------------
+reports/verify-published-hyperos4.txt (this file)
+work/verify/logs/audit-published.log
+work/verify/logs/audit-published-deep.log
+work/verify/logs/verify-published.log
+work/download/stream-result.json
+work/download/stream-download.log
+work/download/download.headers
+work/download/extracted/update-binary
+work/download/extracted/install-logical.sh
+work/download/extracted/check-super.sh
+work/download/extracted/FLASH-INFO.txt
