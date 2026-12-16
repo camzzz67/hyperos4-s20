@@ -363,7 +363,7 @@ the noted legacy warning):
   `install-logical.sh`; the old `check-super.sh checks super only` warning is
   gone because `check-super.sh` now reads `by-name/boot` and checks
   `BOOT_PARTITION`/`DTBO_PARTITION`. Deep line: read 9,370,075,136 bytes,
-  SHA-256 `fab7b6ca…`, last non-zero byte 8,007,979,104, 1,298 MiB zero tail.
+  SHA-256 `fab7b6ca…`, last non-zero byte 8,007,979,104,1,298 MiB zero tail.
 
 Semantic checks adapted for China (the Global constants in `main` do not
 match these images):
@@ -415,6 +415,16 @@ Release record: tag `v1-hyperos4-china`, GoFile
 <https://github.com/camzzz67/hyperos4-s20/releases/tag/v1-hyperos4-china>,
 recorded in `reports/release-url-hyperos4-china.txt`, `docs/ZIP-CHINA.txt`
 and `docs/RELEASE-HYPEROS4-CHINA.md`.
+
+GitHub release asset verification (16 December 2026, asset id 888123176): the
+attached `FLASH-INFO.txt` was downloaded from
+<https://github.com/camzzz67/hyperos4-s20/releases/download/v1-hyperos4-china/FLASH-INFO.txt>.
+It is 4,486 bytes with SHA-256
+`003d853c6a60af958123b4751a7c56ff936c02777c3fcb407b05503f4ece473d` (matching
+the GitHub asset digest and the upload response), byte-identical (`cmp`) to
+the repository `FLASH-INFO.txt` and to the `FLASH-INFO.txt` entry inside
+`work/HyperOS4-S20.zip`, and contains `VERSION=v1-hyperos4-china`,
+`BOOT_PARTITION`, `BOOT_IMAGE`, `DTBO_PARTITION`, `DTBO_IMAGE`.
 
 ## 8. Differences from the Global build
 
