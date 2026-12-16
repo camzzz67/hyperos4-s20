@@ -1,8 +1,9 @@
 # First-boot GO/NO-GO verdict — Galaxy S20 `x1s`, HyperOS 4 China v2
 
 Date: 16 December 2026. Scope: static recheck and GoFile streaming recheck of
-the published China zip. No phone was touched, no flash was done and no image
-or zip was rebuilt. This page is not a guarantee.
+the published China zip, plus static slot-suffix/first-stage proof and the
+ordered likely-failure list (sections 7-8). No phone was touched, no flash
+was done and no image or zip was rebuilt. This page is not a guarantee.
 
 ## 1. Verdict
 
@@ -68,10 +69,12 @@ written to disk.
 ## 3. What is proven statically (image side)
 
 - **fstab and first-stage mount:** Android 17 `init` reads the ramdisk
-  `/system/etc/fstab.exynos990` (six `erofs wait,logical,first_stage_mount`
-  rows for `system`, `system_ext`, `vendor`, `product`, `odm`, `mi_ext`);
-  the vendor second-stage copy is skipped for these rows. The ramdisk and
-  vendor `/metadata`/`/data` rows agree.
+  `/system/etc/fstab.exynos990`: six logical partitions in nine
+  `wait,logical,first_stage_mount` rows (`system`, `system_ext`, `product`
+  have an `ext4` row followed by an `erofs` row; `vendor`, `odm`, `mi_ext`
+  are `erofs` only; `mi_ext` is `nofail`); the vendor second-stage copy is
+  skipped for these rows. The ramdisk and vendor `/metadata`/`/data` rows
+  agree. The earlier "six erofs rows" wording was inaccurate; see section 7.
 - **Drivers:** kernel IKCONFIG has 2 109 `=y`, 0 `=m`, 3 360 not set and no
   `.ko` is shipped or loaded; built-in EROFS, DM, EXT4/F2FS, SELinux, FBE,
   FMP, overlay, UFS/USB/display/touch/audio/camera/Wi-Fi/Bluetooth/NFC/sensors/
@@ -157,3 +160,165 @@ written to disk.
   installer logs, vbmeta flags) and section 2 the restore steps; section 0
   now lists the pre-test conditions (battery, read-only vbmeta check, logs
   and restore ready).
+
+## 7. Static proof: slot suffix, super table and first stage from boot.img (16 December 2026)
+
+No phone, no flash, no rebuild. Sources: China `boot.img` (SHA-256
+`bdb04940…`), its unpacked kernel/ramdisk/DTB, China `super.img` table,
+ramdisk `fstab.exynos990`, AOSP `android17-release` `init`/`fs_mgr`/`liblp`
+sources, and kernel source `init/hyos_ab.c`, `fs/eventpoll.c`,
+`include/uapi/asm-generic/unistd.h`.
+
+### 7.1 No slot property exists in the boot path
+
+- **Boot header:** `ANDROID!` v2, page 2048, kernel 43 507 728 bytes, ramdisk
+  2 195 608 bytes, DTB 342 016 bytes, header_size 1660. `cmdline[512]`
+  (0x40..0x240) and `extra_cmdline[1024]` (0x260..0x660) are all zero.
+- **DTB:** the boot DTB has a 64-byte Samsung header followed by FDT
+  `d00dfeed` (SHA-256 `92bb96f1…`). `/chosen/bootargs` is only
+  `androidboot.hardware=exynos990 ... loop.max_part=7`; there is no
+  `/firmware/android` node and no `slot_suffix`/`slot` property anywhere in
+  the DTB.
+- **Kernel command line:** `CONFIG_CMDLINE_EXTEND=y`, `CONFIG_CMDLINE` =
+  `androidboot.boot_devices=13100000.ufs cgroup_disable=pressure`; no
+  `slot_suffix`, no `hyos.ab`. `CONFIG_BOOT_CONFIG` is not set (no
+  bootconfig slot key). `hyos_ab.c` is compiled in (strings `hyos_ab: ...`,
+  `hyos.ab`, `hyos990.ab`), but `hyos_ab_select()` returns unless
+  `hyos.ab=1` on the command line **or** `/hyos990.ab` exists in the
+  ramdisk; neither is present, so it never touches `misc` or appends
+  `androidboot.slot_suffix`.
+- **Ramdisk and properties:** the 16 ramdisk entries contain no `*.prop`,
+  no `/hyos990.ab`, no default prop, and no `slot_suffix`; vendor
+  `build.prop` has `ro.build.ab_update=false` and no `ro.boot.slot*` or
+  `ro.virtual_ab.*`.
+- **Result:** on the image side `fs_mgr_get_boot_config("slot_suffix")`
+  finds neither DT, `ro.boot.slot_suffix`, bootconfig, nor cmdline value;
+  `fs_mgr_get_slot_suffix()` returns `""`. The init binaries contain the
+  strings `ro.boot.slot_suffix`, `slot_suffix`, `slotselect`,
+  `slotselect_other`, `Error updating for slotselect` (and `liblp` symbols in
+  system init), but no hard-coded suffixed partition name. `ro.boot.slot`
+  (without `_suffix`) is not referenced. Actual `/proc/cmdline` on the S20
+  remains to capture, but S-Boot passes its own args + DTB bootargs and not
+  the boot.img cmdline (HyOS990 `docs/virtual-ab.md`); even a bootloader
+  `androidboot.slot_suffix` would only select metadata slot 0/1, not add
+  `_a`/`_b` to names (below).
+
+### 7.2 Why first stage asks for `system`, `vendor`, ... without suffix
+
+- **fstab:** ramdisk `/system/etc/fstab.exynos990` (3 168 bytes, SHA-256
+  `d0a034c3…`) has six logical partitions in nine rows: `system`,
+  `system_ext`, `product` each have an `ext4` row followed by an `erofs`
+  row; `vendor`, `odm`, `mi_ext` have one `erofs` row each. All carry
+  `wait,logical,first_stage_mount` (`mi_ext` also `nofail`); none carries
+  `slotselect` or `slotselect_other`. `fs_mgr_update_for_slotselect()`
+  therefore changes no name; if a `slotselect` row existed with an empty
+  suffix, fstab parsing would fail with `Error updating for slotselect`
+  instead of inventing `_a`.
+- **`super` table:** all four metadata copies (primary/backup for metadata
+  slots 0 and 1, offsets 12288, 77 824, 143 360, 208 896) have valid
+  geometry/header/table SHA-256 checksums: liblp 10.0, header 128 bytes,
+  metadata_max 65 536, 2 metadata slots, logical block 4096; groups
+  `default` and `main` both flags 0; block device `super` flags 0, size
+  9 437 184 000, first logical sector 2048. The six partitions are
+  `system`, `system_ext`, `product`, `mi_ext`, `vendor`, `odm` (no `_a`/
+  `_b`), each attributes `0x1` = `READONLY` only, one linear extent,
+  total 9 370 075 136 bytes. `LP_PARTITION_ATTR_SLOT_SUFFIXED` (`0x2`),
+  group SLOT_SUFFIXED and block-device SLOT_SUFFIXED are all clear; the
+  128-byte header has no flags field (no virtual-A/B-device flag).
+- **liblp lookup:** `ReadCurrentMetadata()` uses
+  `SlotNumberForSlotSuffix(fs_mgr_get_slot_suffix())`: `""` maps to slot 0.
+  `ReadMetadata(super, 0)` calls `AdjustMetadataForSlot(metadata, 0)`;
+  although slot 0 maps to suffix `_a`, the function appends `_a` only to
+  entries with the SLOT_SUFFIXED attributes, which are absent. Names stay
+  `system`, `system_ext`, `product`, `mi_ext`, `vendor`, `odm`. Even a
+  bootloader-provided `_a`/`_b` would read identical metadata (slot 1
+  primary at 77 824 is byte-equal in content) and still not rename them.
+  `IsDmLinearEnabled()` only needs any fstab row with `logical` (true), so
+  `GetSuperDeviceName()` waits for `/dev/block/by-name/super`, and
+  `CreateLogicalPartitions()` creates dm devices named from metadata.
+  `fs_mgr_update_logical_partition()` resolves each fstab `blk_device`
+  (`system`, ...) by that exact dm name; the six unsuffixed names match.
+- **Where a suffix would be expected:** fstab `slotselect`/
+  `slotselect_other` (none); liblp SLOT_SUFFIXED attributes (none);
+  kernel `hyos_ab_select()` (needs `hyos.ab=1` or `/hyos990.ab`, neither
+  present). If anyone adds one of these, the first-stage/mount logs would
+  show `Could not read logical partition metadata...` or `device 'system_a'
+  not found...`; do not add `slotselect` or the marker to this build.
+
+### 7.3 First stage lives in boot.img and needs no vendor_boot/init_boot
+
+- **Ramdisk:** LZ4 legacy at boot offset 43 511 808 (SHA-256 `dde86743…`),
+  decompressed 3 573 688 bytes, 16 entries: `dev/` with char nodes
+  `null` 1:3, `console` 5:1, `urandom` 1:9, `kmsg` 1:11 (mode 0644);
+  directories `debug_ramdisk`, `metadata`, `mnt`, `proc`,
+  `second_stage_resources`, `sys`, `system/system/etc`; `init` (mode 0750,
+  3 568 448 bytes, SHA-256 `3e5e8ed6…`, ELF aarch64 statically linked,
+  stripped, no interpreter) and `system/etc/fstab.exynos990`. No shared
+  libraries, no module files, no property files, no `hyos990.ab`.
+- **First-stage path:** the static init mounts tmpfs `/dev`, `/mnt`,
+  `/debug_ramdisk`, `/second_stage_resources`, proc/sys/selinuxfs, creates
+  the needed device nodes itself, reads `/proc/cmdline` and (absent)
+  `/proc/bootconfig`, and reads `/system/etc/fstab.exynos990` by the
+  `exynos990` hardware suffix from `/chosen/bootargs`. `/lib/modules` does
+  not exist, so `LoadKernelModules()` logs `Unable to open /lib/modules,
+  skipping module loading.` and returns true (not an error). It creates dm
+  devices from `super`, mounts `/metadata` (if valid/empty), mounts
+  `/system` via the ext4 row then the EROFS row on the same mount point,
+  calls `SwitchRoot("/system")` and executes `/system/bin/init
+  selinux_setup`. No `vendor_boot` or `init_boot` is used or required for
+  a boot v2 image with a boot ramdisk; the vendor partition is not needed
+  for the `/system` EROFS mount.
+- **Second-stage start:** `/system/bin/init` is a dynamic PIE with
+  interpreter `/system/bin/bootstrap/linker64`; both it and every NEEDED
+  library exist in the extracted China system (including
+  `lib_cust_mount_helper.so`, `lib_opcust_mount_helper.so`,
+  `soc_flags_lib_cc.so`; bionic libs in `/system/lib64/bootstrap` and
+  `/system/lib64`); SELinux policy paths and `plat_sepolicy.cil` exist.
+- **EROFS path:** `FirstStageMount::MountPartition` calls
+  `fs_mgr_update_logical_partition` -> `InitDmDevice` -> `SetUpDmVerity`
+  (returns true: no `avb`/`verity` fstab flags) -> `fs_mgr_do_mount_one` ->
+  `mount(2)` with `erofs`; the kernel has built-in `EROFS_FS=y`,
+  `EROFS_FS_ZIP=y`, `LZ4_DECOMPRESS=y`, `EROFS_FS_SECURITY=y` and no
+  `.ko`. The images have `feature_compat=0x7`, `feature_incompat=0x0`,
+  4 KiB block bits; no loader binary, firmware or vendor service is needed
+  to mount `/system`. If all rows for a mount point fail, first stage logs
+  `Failed to mount /...`, then `Failed to mount required partitions early
+  ...`, and the kernel panics because PID 1 exited.
+- **Kernel match:** kernel is `4.19.325-cip126-st10` (China SHA-256
+  `2581a35f…`, IKCONFIG 2 109 `=y`, 0 `=m`, no `.ko`); this is the
+  expected non-GKI Exynos 990 LineageOS base, not a GKI kernel. The ramdisk
+  init is static and needs no GKI modules or linker. The kernel source has
+  `__NR_epoll_pwait2` 441 in `asm-generic/unistd.h` (arm64 includes it),
+  `SYSCALL_DEFINE6(epoll_pwait2, ...)` and compat in `fs/eventpoll.c`,
+  `CONFIG_EPOLL=y`, and capabilities 38-40 (`CAP_PERFMON`, `CAP_BPF`,
+  `CAP_CHECKPOINT_RESTORE`) in `include/uapi/linux/capability.h`. The
+  kernel image strings show the HyOS A/B messages and the version string;
+  actual syscall behaviour at runtime is still a phone test.
+
+**Verdict for this check:** statically **proven**: no slot suffix is
+present or needed, unsuffixed names match the six fstab logical partitions
+and the `super` table exactly; first stage + static init + fstab are in
+`boot.img` and the EROFS mount path needs no vendor service,
+`vendor_boot`/`init_boot` or GKI module. **Not proven:** runtime
+`/proc/cmdline`, dm device creation/read on the S20, second-stage
+init/SELinux load, vbmeta bytes. **No image or zip defect found; no
+rebuild.**
+
+## 8. Ordered likely first-boot failures, log signs and fixes (16 December 2026)
+
+Ordered from most likely to least likely on this S20, using the static
+checks and HyOS990 field logs. Signs are what to look for in
+`/sys/fs/pstore` and `/proc/last_kmsg`; userspace-only lines may also be in
+`dmesg`/logcat if the device reaches logd. Causes 1-3 are the main ones.
+
+| # | Likely cause before the home screen | Sign in pstore/last_kmsg | Track/fix |
+|---|---|---|---|
+| 1 | Bootloader/AVB rejects the footerless boot (`vbmeta` flags not 3) | No new kernel/init lines; pstore/last_kmsg stay from the previous boot; S-Boot screen/recovery/download-mode message | Read-only `od -An -tx1 -j120 -N4 /dev/block/by-name/vbmeta` before flashing; expected `00 00 00 03`. If different, stop and patch/provide `vbmeta` with flags 3; installer does not write `vbmeta` |
+| 2 | First-stage dm-linear/EROFS/logical mount fails for `/system` or another partition | `init: Could not read logical partition metadata from ...`, `Could not locate logical partition tables in partition ...`, `Could not create logical partition: ...`, `device 'system' not found after polling timeout`, `init: Failed to mount /system: Invalid argument`, `init: Failed to mount required partitions early ...`, `Kernel panic - not syncing: Attempted to kill init task group! exitcode=0x00007f00` | Static table/fstab/EROFS checks pass (section 7); verify flashed `super` size/SHA and installer logs, dm nodes, ext4/erofs rows; no image change now |
+| 3 | Second-stage init/SELinux policy/property area fails | `init: Failed to initialize property area`, `InitFatalReboot: signal 6`, `Unable to open SELinux policy`/`Failed to load SELinux policy`, `init: ...` then PID1 panic; AVC denials in logcat/kmsg | Policy hashes/mapping pass statically; if runtime, capture pstore first, then fix property/type mapping or `vendor_init` rules and recheck enforcing |
+| 4 | Framework/vendor ABI or early service crash (zygote preload, 32-bit vendor libs, audio/HAL, USB config) | `init: Service 'zygote' exited with status ...` in last_kmsg; logcat `CHECK((fp = fopen(xml, "r"))) failed` (`media_profiles_vendor.xml`), `dlopen failed: cannot locate symbol ...`, `Could not register Audio Core API`, `ffs_do_functionfs_bind -19`; pstore only on watchdog/panic | Check VNDK30 `libbase`/`libutils` selection, `media_profiles_vendor.xml` link and vendor modules; capture logcat/pstore; HyOS990 fixed these in vendor modules |
+| 5 | `/data` metadata encryption / `/metadata` first-boot failure (format, keymaster/TEEGRIS, keystore2, dm-default-key) | `init: Failed to mount /data`, `Failed to mount ... /metadata`, `vold`/`fs_mgr` errors, `reboot_on_failure` or init crash in last_kmsg; keymaster/TEEGRIS errors in logcat | Clean Format Data in TWRP (erases `/data`/metadata state) and keep charger; static fstab/kernel/tool path complete; check `/metadata` ext4 and keymaster 4.0/TEEGRIS service order if it fails |
+| 6 | Kernel/Android 17 syscall or driver gap (GKI/modules not needed; runtime-only gap) | `ENOSYS`/`Function not implemented` for `epoll_pwait2` (syscall 441) in logcat/tombstone; kernel oops/panic in pstore; `Unknown symbol`/module errors; UFS/panel/firmware probe errors in last_kmsg | Source/config already include syscall 441, caps 38-40 and no `.ko`; if runtime ENOSYS/oops, backport/fix kernel and rebuild (none proven now) |
+| 7 | Slot-suffix/A-B activation by changed bootloader/cmdline/marker/fstab (`_a`/`_b` searched) | `Could not read logical partition metadata...` or `device 'system_a' not found...` / `Failed to mount /system: No such file or directory`; `hyos_ab: booting slot ...` if `hyos.ab=1`/marker | Statically absent (section 7); keep `slotselect`, SLOT_SUFFIXED attributes and `/hyos990.ab`/`hyos.ab=1` out; names stay unsuffixed |
+| 8 | Hardware/firmware bring-up or watchdog/boot loop (panel, UFS, touch, USB, charger, modem) | Probe/firmware errors in pstore/last_kmsg, kernel panic/watchdog or reboot without boot animation; `sys.boot_completed` never 1 | Read pstore first, check `/vendor/firmware` and built-in driver config; only rebuild kernel if a probe error proves it |
+| 9 | Flash/install mismatch (wrong or incomplete boot/super write, bad readback) | Old init/last_kmsg or `Failed to mount ...` with unexpected `super` metadata; installer log/readback digest mismatch | Check SHA-256 against `images.sha256` and installer log/readback; reinstall only the published v2 China zip if a mismatch is measured (current files match) |
