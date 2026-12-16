@@ -248,7 +248,7 @@ refusal happens before the first partition write. The code is written to
 | 10 | `super` partition smaller than `super.img` (`check-super.sh`) | Nothing written; do not retry on this phone |
 | 11 | No `/dev/block/by-name/super` (`check-super.sh`) | Nothing written; phone/recovery mismatch |
 | 12 | `super` size unreadable (`check-super.sh`) | Nothing written; check TWRP and retry |
-| 13 | `FLASH-INFO.txt` absent, invalid, unsupported `FORMAT`/`VERSION` or bad fields (`check-super.sh`) | Nothing written; use the complete zip and verify its SHA-256 |
+| 13 | `FLASH-INFO.txt` absent, invalid, unsupported `FORMAT`/`VERSION` or bad fields (`check-super.sh`). On published `v1-hyperos4-china`, code `13` can also be the old 32-bit shell comparison: `product=5522849792` becomes negative and the script prints `super size check: FLASH-INFO PARTITION product is zero`; see section 6.1. | Nothing written; use the complete zip and verify its SHA-256. For the `v1-hyperos4-china` overflow refusal, wait for the next build or use the workaround in section 6.1. |
 | 14 | `FLASH-INFO.txt` sizes differ from partition/zip/expected size, or exceed `GROUP_MAX` (`check-super.sh`) | Nothing written; verify the published SHA-256 |
 | 15 | liblp table missing or differs from `FLASH-INFO.txt` (`check-super.sh`) | Nothing written; verify the published SHA-256 |
 | 30–35, 38 | Per-image route only (not used by this single-`super.img` zip) | Use the complete zip with `super.img`; read the log |
@@ -262,9 +262,92 @@ refusal happens before the first partition write. The code is written to
 | 44 | `super`, `boot` or `dtbo` image bigger than its partition | Nothing written; do not retry on this phone |
 | 45 | Writing `super.img` failed | Do not boot; restore `super` (section 5) |
 | 46 | `super.img` source SHA-256 mismatch (nothing written) or readback mismatch (do not boot) | Source: verify zip. Readback: restore `super` (section 5) |
-| 47–49 | `FLASH-INFO.txt`/liblp table invalid or differs in `install-logical.sh` | Nothing written; use the complete zip and verify its SHA-256 |
+| 47–49 | `FLASH-INFO.txt`/liblp table invalid or differs in `install-logical.sh`. In published `v1-hyperos4-china`, code `47` can also be the same 32-bit overflow (`FLASH-INFO PARTITION product is zero (code 47)`); see section 6.1. | Nothing written; use the complete zip and verify its SHA-256. For the `v1-hyperos4-china` overflow refusal, wait for the next build or use the workaround in section 6.1. |
 
 Logs to read for any refusal: `/tmp/hyperos4-update-binary.log` and
 `/tmp/hyperos4-install-logical.log`. Full details and recovery paths:
 [`docs/INSTALL.md`](INSTALL.md) and
 [`docs/BOOT-DIAGNOSTIC.md`](BOOT-DIAGNOSTIC.md).
+
+### 6.1 Published `v1-hyperos4-china` and sizes above 2 GiB (code 13)
+
+Published release **`v1-hyperos4-china`** was built before the 32-bit overflow
+fix. Its `check-super.sh` and `install-logical.sh` compare byte sizes with a
+shell test such as `[ "$v" -gt 0 ]`. TWRP's `/sbin/sh` uses 32-bit signed
+arithmetic, so `product=5522849792` (5.14 GiB in the China `FLASH-INFO.txt`)
+becomes negative. The test fails and the release stops before writing anything
+with:
+
+```text
+super size check: FLASH-INFO PARTITION product is zero
+```
+
+followed by `E1002: check-super.sh refused the install (code 13)` and exit code
+13. This is a false refusal: a 5 GiB `product` partition is normal. The old
+`install-logical.sh` inside the release has the same bug and would refuse with
+code 47 and the same message. The corrected scripts in this repository compare
+byte sizes with 64-bit `awk`.
+
+The published `HyperOS4-S20.zip` was not rebuilt and is unchanged: size
+`9424529990`, SHA-256
+`7bedebef3552f70aee73e877f5996d21d8f9c048dab3a0947e16e12e47795a0e`, MD5
+`5f24ad243b11db7a2d5fc28c78637241`, and its `images.sha256` are unchanged. Do
+not edit the zip or `images.sha256`. The release page still describes
+`v1-hyperos4-china` as published; the fix is in the repository for the next
+build.
+
+- **Wait for the next build:** the safest option. Do not retry
+  `v1-hyperos4-china` on a phone where it stops with this message.
+- **TWRP workaround with the corrected scripts from this repository:** this is
+  a manual workaround, not a new release. The `v1-hyperos4-china`
+  `update-binary` reads `check-super.sh` and `install-logical.sh` from the zip
+  into shell variables and runs them with `sh -c`; it never leaves a `/tmp`
+  copy that could be replaced. Pressing **Install** always runs the old
+  scripts from the zip again, so do not press **Install** after replacing the
+  `/tmp` copies: launch the corrected scripts by hand from the TWRP Terminal.
+  This does not change the zip or `images.sha256`.
+
+  1. On the PC, render the corrected `assets/check-super.sh` with the China
+     release's `SUPER_IMAGE=9370075136` (the repository file carries the
+     `EXPECTED_BYTES` build placeholder), then push both corrected scripts to
+     `/tmp`:
+
+     ```sh
+     sed 's/^EXPECTED=EXPECTED_BYTES$/EXPECTED=9370075136/' \
+       assets/check-super.sh > check-super.china.sh
+     adb push check-super.china.sh /tmp/check-super.sh
+     adb push assets/install-logical.sh /tmp/install-logical.sh
+     adb shell chmod 0755 /tmp/check-super.sh /tmp/install-logical.sh
+     ```
+
+  2. In TWRP > Advanced > Terminal, run the corrected pre-write check, then
+     the corrected installer. `install-logical.sh` verifies the source
+     SHA-256, backs up `boot` and `dtbo` once to `/sdcard/HyperOS4-backup/`,
+     writes `super` in one pass and reads it back; it does not write `boot` or
+     `dtbo`:
+
+     ```sh
+     export ZIPFILE=/sdcard/HyperOS4-S20.zip
+     sh /tmp/check-super.sh
+     sh /tmp/install-logical.sh
+     ```
+
+     Wait for `super size check: ok, FLASH-INFO matches the table; 64 MiB
+     stay free; boot and dtbo sizes match` and `done: super written in one
+     pass, the six partitions are in its table`. Stop on any refusal; nothing
+     was written before the check.
+
+  3. Write and read back `boot` and `dtbo` from the verified China zip, then
+     compare both hashes with the `boot.img` and `dtbo.img` lines of
+     `images.sha256` in the zip:
+
+     ```sh
+     unzip -p "$ZIPFILE" boot.img | dd of=/dev/block/by-name/boot bs=4194304 conv=fsync,notrunc
+     unzip -p "$ZIPFILE" dtbo.img | dd of=/dev/block/by-name/dtbo bs=4194304 conv=fsync,notrunc
+     head -c 46051328 /dev/block/by-name/boot | sha256sum
+     head -c 8388608 /dev/block/by-name/dtbo | sha256sum
+     unzip -p "$ZIPFILE" images.sha256
+     ```
+
+     If a read-back hash differs, stop and restore the `boot`/`dtbo` backup
+     (section 5). After both hashes match, reboot to System as in section 4.
