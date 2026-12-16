@@ -3,8 +3,8 @@
 Written on 15 December 2026 against the first commits of
 `camzzz67/hyperos4-s20`; updated 16 December 2026 after publishing
 `v2-hyperos4-china`/`v2-hyperos4` and adding the static fstab/driver,
-SELinux/AVB, `/data` metadata-encryption and slot-suffix/first-stage proofs
-(sections 10-13). Earlier long-form details remain in git history. This page
+SELinux/AVB, `/data` metadata-encryption, slot-suffix/first-stage proofs and
+the Android 17 BPF/triage checks (sections 10-14). Earlier long-form details remain in git history. This page
 says what is measured and checked, and what does not exist yet. Nothing here
 says that the port boots on a phone.
 
@@ -32,8 +32,10 @@ vendor is a secondary, unproven path. See [`BASE-DECISION.md`](BASE-DECISION.md)
   published as `v2-hyperos4-china` (China, first) and `v2-hyperos4` (Global);
   their internal `FLASH-INFO.txt` still says `VERSION=v1-hyperos4-china` /
   `VERSION=v1-hyperos4` because no zip was rebuilt again.
-- Boot log kit: [`docs/BOOT-LOG-KIT.md`](BOOT-LOG-KIT.md) and
-  `tools/device/capture-boot-logs.sh` (section 11.3).
+- Boot log kit: [`docs/BOOT-LOG-KIT.md`](BOOT-LOG-KIT.md),
+  `tools/device/capture-boot-logs.sh` and triage
+  `tools/device/triage-boot.py` (test `tools/device/test-triage-boot.py`);
+  sections 11.3 and 14.
 
 ## 2. Fixed sizes of the phone
 
@@ -96,7 +98,8 @@ remains `v1-hyperos4-china` (China) / `v1-hyperos4` (Global), as expected.
   phone and vendor service rules remain to confirm; static branding/settings
   checks are in `docs/SETTINGS.md` and `docs/FIXES.md`.
 - Static checks do not replace a real boot; remaining boot risks are in
-  sections 9, 11 and 12.
+  sections 9, 11, 12 and 14. The current published zip is **NO-GO as
+  published** because of the proven NetBpfLoad kernel gate (section 14).
 
 ## 6. Installer refusal codes
 
@@ -261,8 +264,9 @@ Sources: vendor/China `etc/selinux`, AOSP `android17-release`
 
 ### 11.3 Boot log kit
 
-[`docs/BOOT-LOG-KIT.md`](BOOT-LOG-KIT.md) (one page) and
-`tools/device/capture-boot-logs.sh`: capture `/sys/fs/pstore` and
+[`docs/BOOT-LOG-KIT.md`](BOOT-LOG-KIT.md) (one page),
+`tools/device/capture-boot-logs.sh` and `tools/device/triage-boot.py`:
+capture `/sys/fs/pstore` and
 `/proc/last_kmsg` first from TWRP (ADB or terminal), save to
 `hyperos-s20-logs-<date>/` or `/external_sd/hyperos-diag/`, include installer/
 recovery logs, properties and read-only vbmeta flags check, then restore
@@ -295,54 +299,63 @@ No phone. Sources: China system/system_ext/vendor, `kconfig-c.txt`, AOSP
 
 ## 13. Static proof: slot suffix, super table and first stage from boot.img (16 December 2026)
 
-No phone, no flash, no rebuild. Full details and the ordered failure table
-are in `reports/VERDICT-FIRST-BOOT.md` sections 7-8.
+No phone, no flash, no rebuild. Full proof: `reports/VERDICT-FIRST-BOOT.md`
+sections 7-8. Summary: boot v2 has zero cmdline/extra_cmdline; DTB has no
+`/firmware/android` slot node; kernel `CONFIG_CMDLINE_EXTEND` has no slot;
+ramdisk has no slot prop or `/hyos990.ab`; `hyos_ab_select()` is inactive and
+`fs_mgr_get_slot_suffix()` returns `""`. Ramdisk fstab has six unsuffixed
+logical names in nine rows, none `slotselect`; `super.img` liblp 10.0 is
+unsuffixed with attrs `0x1` only and no `SLOT_SUFFIXED`. First-stage init and
+static fstab are in the ramdisk (16 entries, no `.ko`, no vendor_boot/init_boot/
+GKI module); system dynamic init and NEEDED libs exist; `__NR_epoll_pwait2=441`,
+caps 38-40. No image/zip defect found, no rebuild. Runtime cmdline, dm
+creation/mount, second-stage init/SELinux/AVC and vbmeta bytes remain phone
+tests.
 
-- **No slot prop on image side:** boot v2 kernel 43 507 728 + ramdisk
-  2 195 608 + DTB 342 016 (China boot SHA `bdb04940…`), `cmdline` and
-  `extra_cmdline` zero; DTB has no `/firmware/android` node and
-  `/chosen/bootargs` only `androidboot.hardware=exynos990 ...`; kernel
-  `CONFIG_CMDLINE_EXTEND=y` with only `androidboot.boot_devices=13100000.ufs
-  cgroup_disable=pressure`, no `CONFIG_BOOT_CONFIG`; ramdisk has no prop and
-  no `/hyos990.ab`; vendor `ro.build.ab_update=false`. `hyos_ab_select()`
-  returns unless `hyos.ab=1` cmdline or `/hyos990.ab` marker (both absent).
-  `fs_mgr_get_slot_suffix()` therefore returns `""`; init binaries only hold
-  `ro.boot.slot_suffix`/`slot_suffix`/`slotselect`/`slotselect_other`
-  strings, no hard-coded suffixed partition name, and no `ro.boot.slot`.
-- **Unsuffixed names match:** ramdisk fstab has six logical names in nine rows
-  (`system`, `system_ext`, `product`: ext4 then erofs; `vendor`, `odm`,
-  `mi_ext`: erofs; `mi_ext` nofail), all `wait,logical,first_stage_mount`,
-  none `slotselect`. `super.img` all four metadata copies are valid liblp
-  10.0: 2 metadata slots, max 65 536, LBS 4096, groups `default`/`main`
-  flags 0, bdev `super` flags 0, six partitions unsuffixed, attrs `0x1`
-  (READONLY only), no SLOT_SUFFIXED on partitions/groups/bdev, total
-  9 370 075 136 bytes; header 128 bytes has no flags field. Empty suffix ->
-  metadata slot 0; `AdjustMetadataForSlot(...,0)` would map to `_a` but
-  appends only to SLOT_SUFFIXED entries (none). `IsDmLinearEnabled()` is
-  true from fstab `logical`; dm devices are named from metadata and match
-  the six fstab names. If bootloader passed `_a`/`_b`, slot 0/1 copies are
-  identical and names still unsuffixed. `_a` would be expected only with
-  fstab `slotselect`, SLOT_SUFFIXED metadata or active `hyos_ab`; none.
-- **First stage in boot.img:** ramdisk LZ4 legacy 2 195 608 bytes SHA
-  `dde86743…`, 16 entries: char `dev/null` 1:3, `console` 5:1,
-  `urandom` 1:9, `kmsg` 1:11; dirs; static `init` 3 568 448 bytes SHA
-  `3e5e8ed6…` (no interpreter); `system/etc/fstab.exynos990` 3 168 bytes
-  SHA `d0a034c3…`; no libs/modules/props. Static init mounts tmpfs/proc/sys,
-  reads `/proc/cmdline` and ramdisk fstab (hardware suffix from bootargs),
-  logs only `Unable to open /lib/modules, skipping module loading.` (no
-  modules), mounts `/metadata`, creates dm devices from `super`, mounts
-  `/system` (ext4 row fails, erofs row succeeds), `SwitchRoot("/system")`,
-  execs `/system/bin/init selinux_setup`. No `vendor_boot`/`init_boot`/GKI
-  module needed; EROFS mount uses `mount(2)` with built-in `EROFS_FS=y`,
-  `EROFS_FS_ZIP=y`, `LZ4_DECOMPRESS=y`, images `feature_compat=0x7`,
-  `feature_incompat=0x0`, 4 KiB blocks; no vendor service/loader. System
-  dynamic init and all NEEDED libs (including custom helpers) exist, bionic
-  in `/system/lib64/bootstrap`.
-- **Kernel match:** `4.19.325-cip126-st10` (China `2581a35f…`), 2 109
-  `=y`, 0 `=m`, no `.ko`; non-GKI Exynos 990 base expected by static init.
-  Source has `__NR_epoll_pwait2` 441 (`asm-generic/unistd.h` used by arm64),
-  `SYSCALL_DEFINE6(epoll_pwait2)`/compat in `fs/eventpoll.c`, `CONFIG_EPOLL=y`,
-  and CAP 38-40 in `capability.h`; runtime syscall proof remains phone-only.
-- **Verdict:** suffixes/first-stage path statically proven; no image/zip
-  defect found, **no rebuild**; remaining phone tests: runtime cmdline,
-  dm creation/mount, second-stage init/SELinux, vbmeta bytes.
+## 14. Android 17 BPF/static controls and log triage (16 December 2026)
+
+No phone, no flash, no image or zip changed. Full detail:
+`reports/VERDICT-FIRST-BOOT.md` section 9.
+
+- **Blocking (open) — Android 17 netbpfload kernel gate:** China
+  `system/apex/com.android.tethering.apex` (39 432 845 B) payload
+  `/bin/netbpfload` contains `Android 25Q2 requires kernel 5.4.`; AOSP 17
+  `NetBpfLoad.cpp` exits 6 for Linux < 5.4 before loading. `netbpfload.35rc`
+  starts `bpfloader` (`oneshot`, `override`,
+  `reboot_on_failure reboot,bpfloader-failed`) on `load-bpf-programs`;
+  `/system/etc/init/netbpfload.rc` waits `bpf.progs_loaded=1`; init triggers
+  it before `zygote-start` (`init.rc` 711/719). Kernel is
+  `4.19.325-cip126-st10`, so init reboots `bpfloader-failed` or stalls before
+  zygote on the current zip. Verdict: **NO-GO as published**; repackage and
+  re-sign after patching the BPF loader/kernel gate; no image changed.
+- **Degrading:** platform `bpfloader.rs` marks `fuseMedia.bpf` non-critical and
+  `CONFIG_FUSE_BPF` is unset (`fs/fuse/Kconfig:55`, `kconfig-c.txt:6012`);
+  `dmabufIter`/`lock_contention` skipped (< 6.1); only critical
+  `bpfRingbufProg.bpf` is `skip_on_user:true` (user build). `UCLAMP_TASK`
+  unset -> `init.rc` 255-256 `cpu.uclamp.*` writes fail (non-fatal).
+- **No boot effect:** missing `CGROUP_PIDS/DEVICE/PERF`, `USER_NS`, `FANOTIFY`,
+  `FHANDLE`, `CHECKPOINT_RESTORE`, `KPROBES` (`UPROBES=y`), `MODULE_SIG`,
+  `DM_VERITY_AVB`, YAMA/LOADPIN/SAFESETID/LOCKDOWN have no static boot caller
+  (hardening gap). Vendor `hyper_bpfloader` also has `reboot_on_failure`;
+  stock 4.19 objects (`filterPowerSupplyEvents.o`, `miui/*.o`) untested:
+  **open secondary risk**.
+- **Present/coherent:** `BPF_SYSCALL`, BPF JIT/`BPF_LSM`/`CGROUP_BPF`,
+  `NET_CLS/ACT_BPF`, `BPF_EVENTS`, `PSI`, `SCHED_TUNE`, `DM_USER`,
+  `CGROUP_FREEZER/CPUACCT`, cgroups.json controllers (`btf.c` built,
+  `DEBUG_INFO_BTF` unset); props `ro.build.type=user`, `ro.zygote=zygote64_32`,
+  `ro.apex.updatable=true`, `apexd.config.compressed_apex=true`,
+  `ro.boot.dynamic_partitions=true`, `ro.build.ab_update=false`,
+  `ro.boot.hardware=exynos990`, `androidboot.boot_devices=13100000.ufs`; no
+  virtual A/B (`snapuserd` disabled/unused, `dm-user` no consumer); apexd +
+  36 APEX + NEEDED libs; vold/keystore2 libs incl. `libcryptfs_hw.so`/
+  `libmisight.so` in system_ext `/lib64`. Residual unverified: global
+  `ro.product.cpu.abilist*` / product/system_ext props (host erofs-utils 1.8.5
+  fails on xattr_filter; `init.boringssl.*` rules conditional, non-blocking);
+  runtime AVC/keymaster/TEEGRIS/keystore2/dm/vbmeta untested.
+- **Triage tool:** `tools/device/triage-boot.py` (stdlib, read-only, `--json`,
+  facts/cause certainty/next action; TWRP logs/current cmdline labelled
+  context) + `tools/device/test-triage-boot.py`: 14 synthetic tests PASS
+  (causes 1-9, NetBpfLoad gate, boot_completed, ext4->erofs fallback, missing
+  logs, TWRP exclusion). Usage in `docs/BOOT-LOG-KIT.md`. Real excerpt
+  `originos7-s20` FLASH-PLAN section 7 (5 lines, not HyperOS): cause #2 high
+  certainty. No raw HyperOS S20 logs found; no phone test.
