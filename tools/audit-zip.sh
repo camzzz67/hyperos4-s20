@@ -8,6 +8,11 @@
 # checks the shell installer, the required entries, the image hashes, and the
 # super size limit. It also refuses a zip whose update-binary decompresses an
 # entry into /tmp, and one whose update-binary is not the copy from assets/.
+# Section 6 reads the zip alone, without images.sha256, with
+# tools/audit/semantic-audit.py: tethering APEX signature and certificate, BPF
+# patch offsets, vendor ELF NEEDED resolution, SELinux rules for the five HAL
+# interfaces, mi_ext branding, boot first-stage fstab, and the six-partition
+# super table.
 #
 # Exit codes: 0 PASS, 1 REFUS, 2 bad usage or unreadable zip.
 
@@ -24,11 +29,14 @@ if [ -z "$ZIP" ] || [ "$#" -ne 1 ]; then
   exit 2
 fi
 [ -f "$ZIP" ] || { echo "audit-zip.sh: no such file: $ZIP"; exit 2; }
-for t in unzip sha256sum stat awk od head; do
+for t in unzip sha256sum stat awk od head python3; do
   command -v "$t" >/dev/null 2>&1 || { echo "audit-zip.sh: $t is required"; exit 2; }
 done
 
-TMP=$(mktemp -d) || exit 2
+# The semantic checks unpack the needed partitions (about 4 GiB). Put the
+# temporary directory on the file system of the zip, or use AUDIT_TMPDIR.
+TMPBASE=${AUDIT_TMPDIR:-$(cd "$(dirname "$ZIP")" && pwd)}
+TMP=$(mktemp -d "$TMPBASE/.audit-zip.XXXXXX" 2>/dev/null) || TMP=$(mktemp -d) || exit 2
 trap 'rm -rf "$TMP"' EXIT
 
 OK=0
@@ -285,6 +293,23 @@ if [ -s "$CS" ]; then
   fi
 else
   bad "cannot read check-super.sh"
+fi
+
+# ------------------------------------------------- 6. semantic checks from zip
+echo
+echo "6. Semantic checks (read from the zip alone)"
+SEM=$TMP/semantic.log
+python3 "$ROOT/tools/audit/semantic-audit.py" "$ZIP" "$TMP/semantic" > "$SEM" 2> "$TMP/semantic.err" || true
+if [ ! -s "$SEM" ]; then
+  err=$(tail -n 3 "$TMP/semantic.err" 2>/dev/null | tr '\n' ' ')
+  bad "semantic audit produced no result${err:+: $err}"
+else
+  while IFS=$'\t' read -r status name detail; do
+    case "$status" in
+      OK)  ok "$name${detail:+: $detail}" ;;
+      BAD) bad "$name${detail:+: $detail}" ;;
+    esac
+  done < "$SEM"
 fi
 
 echo

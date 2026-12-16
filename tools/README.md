@@ -9,7 +9,8 @@ of the Galaxy S20 (`x1s`, SM-G981B). See `docs/PORT.md` for each change.
 | `tools/ota/extract-ota.py` | Pure-Python reader for the AOSP `payload.bin` (list, rebuild one partition, check operation hashes). Adapted from `hw/vivo/extract-ota.py` of `originos7-s20`. |
 | `tools/super/make-super.sh` | Build one raw `super.img` for the S20 with `lpmake`: device 9 437 184 000 bytes, 52 MiB margin, five logical partitions rounded to 1 MiB, table read back. Adapted from `ci/make-super.sh` of `originos7-s20`. |
 | `tools/super/lp-read.py` | liblp metadata reader and checker. Taken unchanged from `originos7-s20`. |
-| `tools/audit/audit-zip.sh` | Static audit of a TWRP zip: contents, sizes, raw super, write targets, size checks, read-back. Adapted from `originos7-s20`. |
+| `tools/audit-zip.sh` | Root release audit of a TWRP zip: required entries, installer checks, image hashes and sizes, super shape, then section 6 calls `tools/audit/semantic-audit.py` for seven semantic checks read from the zip alone (36 checks total). Adapted from `originos7-s20`. |
+| `tools/audit/semantic-audit.py` | Semantic audit of the zip alone, without `images.sha256`: six-partition `super` table names/sizes/labels, tethering APEX v2+v3 signature and AOSP certificate, BPF patch bytes at the documented offsets, vendor ELF `DT_NEEDED` resolution, SELinux rules/contexts for the five HAL interfaces, `mi_ext` branding property, and boot first-stage `fstab`. |
 | `tools/audit/devices.conf` | Partition sizes of the S20 (`x1s`) used by the audit, and the `TEST` fake device. |
 | `tools/audit/selftest.sh` | Builds a safe and an unsafe fake zip and checks that the audit passes the first and refuses the second. |
 | `tools/audit/deep-scan.py` | Helper for `audit-zip.sh --deep`: size, SHA256 and last non-zero byte of a streamed `super.img`. |
@@ -34,6 +35,7 @@ Example checks:
 
 ```sh
 bash tools/audit/selftest.sh
+bash tools/audit-zip.sh work/HyperOS4-S20.zip
 PATH="$PWD/work/bin:$PATH" bash tools/super/make-super.sh
 python3 tools/ota/extract-ota.py --payload work/ota/payload.bin --list
 bash -n tools/publish/upload-gofile.sh tools/publish/upload-gofile-alt.sh
