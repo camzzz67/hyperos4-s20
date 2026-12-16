@@ -238,9 +238,12 @@ the phone on the charger for **at least 10–15 minutes** before treating it as
 a bootloop. A long first start is not proof of failure by itself.
 
 If the phone bootloops, stays on the boot animation, or shows a black screen,
-read [`docs/BOOT-DIAGNOSTIC.md`](BOOT-DIAGNOSTIC.md) for the full TWRP capture
-block (pstore, `dmesg`, recovery log). The three most useful commands to run
-first, from the PC while the phone is in TWRP, are:
+read [`docs/BOOT-LOG-KIT.md`](BOOT-LOG-KIT.md) for the one-page capture and
+restore kit (script `tools/device/capture-boot-logs.sh` or TWRP terminal).
+Capture `/sys/fs/pstore` first: another boot can overwrite it. Existing full
+commands remain in [`docs/BOOT-DIAGNOSTIC.md`](BOOT-DIAGNOSTIC.md). The three
+most useful commands to run first, from the PC while the phone is in TWRP,
+are:
 
 ```sh
 adb pull /tmp/hyperos4-update-binary.log .
@@ -249,17 +252,21 @@ adb shell 'getprop | grep -E "ro\.mi\.os\.version|ro\.boot\.em\.model|ro\.produc
 ```
 
 The third command needs Android ADB to come up; if the phone does not reach
-Android, use the TWRP capture block in `docs/BOOT-DIAGNOSTIC.md` instead.
+Android, use [`docs/BOOT-LOG-KIT.md`](BOOT-LOG-KIT.md) (or the TWRP capture
+block in `docs/BOOT-DIAGNOSTIC.md`) instead.
 Enter TWRP again with **Volume Up + Power** (hold until TWRP opens); TWRP is
 not overwritten by this zip. If TWRP does not open, use Download mode and
 Odin with the exact SM-G981B (or SM-G980F) stock firmware.
 
 ## 5. Rollback if it does not start
 
-Do not wipe or reflash before saving the logs. The installer backs up
-`boot` and `dtbo` once, before any write, in `/sdcard/HyperOS4-backup/`
-(fallback `/tmp/HyperOS4-backup/` only if `/sdcard` was not mounted; `/tmp`
-is RAM and is lost on reboot).
+Do not wipe or reflash before saving the logs. Capture them first with
+[`docs/BOOT-LOG-KIT.md`](BOOT-LOG-KIT.md) (or
+`bash tools/device/capture-boot-logs.sh` from a PC while the phone is in
+TWRP); `/sys/fs/pstore` can be overwritten by another boot. The installer
+backs up `boot` and `dtbo` once, before any write, in
+`/sdcard/HyperOS4-backup/` (fallback `/tmp/HyperOS4-backup/` only if
+`/sdcard` was not mounted; `/tmp` is RAM and is lost on reboot).
 
 Check that the backups are present and readable from **TWRP > Advanced >
 Terminal**:
@@ -424,15 +431,40 @@ Detailed measurements are in [`docs/STATE.md`](STATE.md), sections 9 and 10.
   `hyos_ab.c`, but cmdline is empty and the ramdisk has no `/hyos990.ab`
   marker, so A/B selection is not activated. Vendor props say
   `ro.build.ab_update=false` and `ro.boot.dynamic_partitions=true`.
-- **SELinux:** vendor precompiled policy is version 30, platform policy
-  version `202604`; system `plat_sepolicy` hash `f12c5223…` matches the
-  vendor reference; HyOS symbols are present. Runtime enforcement is still
+- **SELinux (static proof, 16 December 2026):** vendor precompiled policy is
+  version 30 (SHA-256 `77ff4cd4…`); the three hashes for system, system_ext
+  and product match (`f12c5223…`, `7317f8cb…`, `26b1f582…`), the kernel
+  accepts v30 (max 31), plat `file_contexts` maps `/system/bin/init` to
+  `init_exec`, and the policy has
+  `(typetransition kernel init_exec process init)`. All context files
+  reference existing types (0 missing), and `vendor_init` plus its vendor
+  rules are in the policy. Labels for the six partitions come from preserved
+  EROFS `security.selinux` xattrs; first-stage init creates `/mnt/vendor` and
+  `fs_mgr_create_canonical_mount_point()` creates `/mnt/vendor/mi_ext`.
+  Runtime policy load, AVC denials and `vendor_init` service rules remain
   untested.
+- **AVB/dm-verity (static proof, 16 December 2026):** `boot.img` header v2
+  has no flags field, its cmdline and extra_cmdline are all zero, and the
+  file ends at the DTB with no AVB footer/signature. Both fstabs have no
+  `avb`/`avb_keys`/`verify`/`verity` rows, and AOSP `fs_mgr` starts AVB only
+  for rows with the `avb` flag; dm-verity is compiled in but never requested.
+  The installer never writes `vbmeta`. The phone `vbmeta` is not dumped in
+  the workspace; the HyOS990 notes say the factory vbmeta has `flags = 3`
+  (verification and hashtree disabled, unlocked bootloader). The common
+  `dtbo.img` carries an unsigned local AVB footer (`AVBf` at 8 388 544,
+  embedded `AVB0` flags 0), recorded in `STATE.md` section 11.2. Static risk
+  of AVB/dm-verity blocking mount/boot is therefore excluded **if** the phone
+  vbmeta really has flags 3; actual vbmeta bytes and bootloader behavior
+  remain to confirm (the log kit records the four flag bytes read-only).
 - **Still to prove on a real phone:** first-stage creation and mount of all
   six logical partitions from the real `super`; Android 17 `init` starting
-  from this `boot.img` with no `vendor_boot`/`init_boot`; runtime
-  SELinux/AVB; display, touch, storage, radio, audio, cameras, fingerprint,
-  Wi-Fi, Bluetooth, calls/data and reboot stability. The vendor/ramdisk
-  fstab difference and the built-in driver configuration are no longer open
-  static questions (section 10 of `STATE.md`); their runtime behaviour is
-  still untested.
+  from this `boot.img` with no `vendor_boot`/`init_boot`; actual vbmeta
+  flags, runtime SELinux policy load/AVC and `vendor_init` service rules;
+  display, touch, storage, radio, audio, cameras, fingerprint, Wi-Fi,
+  Bluetooth, calls/data and reboot stability. The vendor/ramdisk fstab
+  difference, built-in driver configuration and the static SELinux/AVB
+  checks are no longer open static questions (sections 10 and 11 of
+  `STATE.md`); their runtime behaviour is still untested.
+- **Logs on a failed test:** follow [`docs/BOOT-LOG-KIT.md`](BOOT-LOG-KIT.md)
+  and `tools/device/capture-boot-logs.sh`: capture `/sys/fs/pstore` before
+  rebooting, then restore stock `boot`/`dtbo` and `super`.
