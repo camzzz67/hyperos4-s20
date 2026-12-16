@@ -7,14 +7,18 @@ Author: Matt (camzzz), TikTok `@flobrg59`. Date: 15 December 2026.
 Target: Samsung Galaxy S20 `x1s` — SM-G980F / SM-G981B (Exynos 990), TWRP
 shell zip.
 
-> **Publication status.** The final zip of 15 December 2026 includes the
-> `fixes/refusals` branch (BPF refusal fix) and is merged into `main`. Every
-> size and fingerprint in this page is the final value; the independent
-> verification is recorded in [`docs/FIXES.md`](FIXES.md). The download link
-> is written by `tools/publish/upload-gofile.sh` to
-> `reports/release-url-hyperos4.txt` and added here only after the final zip
-> passes [`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md).
-> No release is created and no link is announced before then.
+> **Publication status.** Published on 16 December 2026 as GitHub release
+> [`v1-hyperos4`](https://github.com/camzzz67/hyperos4-s20/releases/tag/v1-hyperos4)
+> and on GoFile: <https://gofile.io/d/CpQO0CEW>. The final zip of 15 December
+> 2026 includes the `fixes/refusals` branch (BPF refusal fix) and is merged
+> into `main`. Every size and fingerprint in this page is the final value; the
+> independent verification is recorded in [`docs/FIXES.md`](FIXES.md). The
+> complete audit now passes **36 checks, 0 blocking problems** (29 structural
+> checks and 7 semantic checks read from the zip alone).
+>
+> **This ROM has never booted on a Galaxy S20.** It was built and checked
+> offline only: no phone was used, nothing was flashed and no physical boot,
+> display, radio, audio, camera or fingerprint test has been done.
 
 ## 1. What this ROM is
 
@@ -110,7 +114,7 @@ be confirmed on the `x1s`.
 | Vendor image | `vendor.img` rebuilt in legacy EROFS layout from the LineageOS 24.0 `x1s` vendor and then extended by the fixes in `docs/FIXES.md`: 1 368 inodes, `fsck.erofs` return code 0. The three HAL binaries, their rc/VINTF files and `/vendor/etc/hyos-fingerprint/` are present; `vendor_sepolicy.cil`, property/service/file contexts and `precompiled_sepolicy` (1 227 789 bytes, SHA-256 `11d5fe53ce1f35f5c0a00487d1d9015faecee9aa676c36d1e2e184e93d5b2963`, version 30) carry the `hyos_displayfeature`, `hyos_perf` and fingerprint extension declarations. | `docs/VENDOR-BUILD.md`, `docs/FIXES.md` |
 | Kernel and boot image | Linux `4.19.325-cip126-st10` built with Android Clang 14.0.6 from the LineageOS source with the 25 HyOS990 patches; `__arm64_sys_epoll_pwait2` present; `Image` 43 507 728 bytes, SHA-256 `126f1526cdd48e8f6ccf54cfabc9f1cf12ec78ac3f62ea55dfd1f727f4355d08`; boot image 46 051 328 bytes, SHA-256 `f8e23cd9e0f8e5cfe6705965f888321f604a25539197a8b40c6fc4163396ba56`, header ID `6cc5d706665724633c51d212f3f83dd916d471bc000000000000000000000000`, below the 61 865 984-byte boot partition. LZ4-legacy ramdisk; DTB preserved; first-stage fstab has `odm` at `/odm` and `mi_ext` at `/mnt/vendor/mi_ext`. | `docs/VENDOR-CHOICE.md`, `docs/SETTINGS.md`, `docs/FIXES.md` |
 | Settings and branding chain | About phone reads `ro.mi.os.version.incremental`; the key is `ro.mi.os.version.incremental=for x1s by tt:@flobrg59` in `mi_ext` `/etc/build.prop`; init loads `/mnt/vendor/mi_ext/etc/build.prop`; suffix keys are absent so the row shows the value without a suffix. Static RROs `HyperOS4FrameworkOverlay.apk` and `HyperOS4SettingsProviderOverlay.apk` are in `/product/overlay/`, priority 10000, signed, target `android` and `com.android.providers.settings`; the framework resource `0x010e0084` is the key read by `DisplayModeDirector`; the first-boot service and script are present in `product.img`; SELinux allow rules for the shell service were reviewed. | `docs/SETTINGS.md` |
-| Super image and zip | One raw `super.img` (9 382 658 048 bytes, SHA-256 `2c7e72af5a5272cebc3c85b3b38c15caf86fbb947d694a79c6c5b44e057eca1e`) with six readonly logical partitions in group `main` (6 793 723 904 bytes used, 2 641 362 944 bytes free); table verified with `lpdump`/`lp-read.py`; 54 525 952-byte margin below the 9 437 184 000-byte `super` partition; final zip audit PASS with 29 checks. | `docs/SUPER-ASSEMBLY.md`, `docs/FIXES.md` |
+| Super image and zip | One raw `super.img` (9 382 658 048 bytes, SHA-256 `2c7e72af5a5272cebc3c85b3b38c15caf86fbb947d694a79c6c5b44e057eca1e`) with six readonly logical partitions in group `main` (6 793 723 904 bytes used, 2 641 362 944 bytes free); table verified with `lpdump`/`lp-read.py`; 54 525 952-byte margin below the 9 437 184 000-byte `super` partition; final zip audit PASS with 36 checks. | `docs/SUPER-ASSEMBLY.md`, `docs/FIXES.md` |
 | Installer safety checks | Model check (SM-G980F / SM-G981B / `x1s`), `boot` and `dtbo` backup before writing, `super` partition size check, one-pass write of `super.img`, SHA-256 readback, `boot`/`dtbo` SHA-256 readback, and no write to `vbmeta`, `metadata`, `userdata`, bootloader, recovery, modem or EFS. | `assets/update-binary`, `assets/install-logical.sh`, `assets/check-super.sh` |
 | Google apps | `Phonesky.apk`, `GmsCore` and GoogleServicesFramework are in the images with their permission files; `product/etc/build.prop` carries `ro.com.google.gmsversion=17_202608`. No package was removed. | `docs/SETTINGS.md` |
 
@@ -137,8 +141,8 @@ The following items are the confirmation plan for the physical `x1s`:
   different model and remain to be confirmed on `x1s`.
 
 The installer-visible items (zip content, sizes, hashes, audit) are checked
-by `bash tools/audit-zip.sh work/HyperOS4-S20.zip`. The audit must return
-PASS before any upload.
+by `bash tools/audit-zip.sh work/HyperOS4-S20.zip`. The full audit must return
+PASS with 36 checks before any upload.
 
 ### 3.3 Integration choices
 
@@ -194,8 +198,9 @@ partition. These values are taken from the final `super.img` in the final zip.
 ## 5. Sizes and fingerprints — final build
 
 > **Final build (15 December 2026).** These values match the final zip and
-> the final images in [`docs/FIXES.md`](FIXES.md) section 8. No release has
-> been published; phone confirmation and publication remain separate steps.
+> the final images in [`docs/FIXES.md`](FIXES.md) section 8. The release was
+> published on 16 December 2026. Phone confirmation has not been done: the ROM
+> has never booted on a Galaxy S20.
 
 Final zip (15 December 2026, after `fixes/refusals`):
 
@@ -205,7 +210,9 @@ Final zip (15 December 2026, after `fixes/refusals`):
 | Size | 9 437 106 850 bytes |
 | SHA-256 | `f243579f02cd2c12c6553fd591c7c8f1ba76ad408a2956343d7b511763a046b6` |
 | MD5 | `e833e6a03043ef5b538d30d569a87ab0` |
-| Audit | PASS, 29 checks, 0 blocking problems |
+| Download link (GoFile) | <https://gofile.io/d/CpQO0CEW> |
+| GitHub release | <https://github.com/camzzz67/hyperos4-s20/releases/tag/v1-hyperos4> |
+| Audit | PASS, 36 checks, 0 blocking problems (29 structural + 7 semantic) |
 | Audit command | `bash tools/audit-zip.sh work/HyperOS4-S20.zip` |
 | `FLASH-INFO.txt` wording | Final file (2,603 bytes) with final sizes/hashes and wording that phone confirmation is expected on a physical x1s |
 
@@ -407,11 +414,13 @@ or damaged, Odin with the stock firmware is the recovery path; the
 
 ## 9. Rebuild and publication
 
-The final zip includes `fixes/refusals`; it has been audited and verified
-offline, and only publication remains. The complete gate is in
-[`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md).
+The final zip includes `fixes/refusals`; it was audited and verified offline,
+uploaded to GoFile, and published as GitHub release `v1-hyperos4` on
+16 December 2026. The download page is <https://gofile.io/d/CpQO0CEW> and the
+short download note is [`docs/DOWNLOAD.md`](DOWNLOAD.md). The complete gate is
+in [`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md).
 
-Publication commands (not run here; no release or upload was made):
+The verification and publication commands were:
 
 ```sh
 # 1. Verify the final zip.
@@ -436,12 +445,22 @@ returned size = local size, returned MD5 = local MD5 when present, and HTTP
 write `reports/release-url-hyperos4.txt`. It never creates a release and
 never announces a link.
 
-Do not commit `work/HyperOS4-S20.zip` to git. After the upload, add the
-verified link to this page, then publish the release page only when the owner
-approves.
+Upload result (16 December 2026): endpoint `https://upload.gofile.io/uploadfile`,
+HTTP 200, returned size 9,437,106,850 bytes (matches), MD5
+`e833e6a03043ef5b538d30d569a87ab0` (matches), download page HTTP 200, link
+<https://gofile.io/d/CpQO0CEW>, written to
+`reports/release-url-hyperos4.txt`. The GitHub release `v1-hyperos4` carries
+the direct link, sizes and hashes, and attaches `FLASH-INFO.txt`; the 9.4 GB
+zip itself exceeds the GitHub release asset limit and is served by GoFile.
+The ROM has never booted on a Galaxy S20; publication does not claim a phone
+test.
+
+Do not commit `work/HyperOS4-S20.zip` to git. The verified link is recorded
+in this page and in [`docs/DOWNLOAD.md`](DOWNLOAD.md).
 
 ## 10. Documentation map
 
+- Download link and checksums: [`docs/DOWNLOAD.md`](DOWNLOAD.md)
 - Installation, bootloop recovery and error codes:
   [`docs/INSTALL.md`](INSTALL.md)
 - Pre-publication gate: [`reports/RELEASE-CHECKLIST.md`](../reports/RELEASE-CHECKLIST.md)
