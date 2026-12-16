@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Semantic release checks for the HyperOS 4 China x1s TWRP zip.
+"""Semantic release checks for the HyperOS 4 x1s TWRP zip.
 
-Base: China OTA OS4.0.8.0.XPCCNXM (pudding). These constants are the China
-build values measured from the final images, not the Global release values.
+The expected super table, sizes, APEX/BPF values, SELinux counts and branding
+come from tools/audit/versions/<version>.json. The version is read from the
+VERSION line in FLASH-INFO.txt inside the zip; an unknown VERSION is refused
+before any check runs.
 
 Reads the zip alone (no intermediate image, no images.sha256) and checks:
   1. the liblp table in super.img: six partitions, names, sizes, group;
@@ -30,6 +32,7 @@ import ctypes
 import ctypes.util
 import gzip
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -42,40 +45,160 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Documented final China super table (docs/BUILD-CHINA.md section 5).
-EXPECTED_GROUP = "main"
-EXPECTED_GROUP_MAX = 9370075136
-EXPECTED_DEVICE_SIZE = 9437184000
-EXPECTED_PARTITIONS = {
-    "system": (970981376, 2048),
-    "system_ext": (804257792, 1898496),
-    "product": (5522849792, 3469312),
-    "mi_ext": (458227712, 14256128),
-    "vendor": (250609664, 15151104),
-    "odm": (1048576, 15640576),
-}
-NEEDED_PARTITIONS = ("system", "vendor", "mi_ext")
+VERSIONS_DIR = REPO_ROOT / "tools/audit/versions"
 
-# Documented China APEX and BPF values (docs/BUILD-CHINA.md sections 2 and 7).
-APEX_PATH_IN_SYSTEM = "system/apex/com.android.tethering.apex"
-APEX_CERT_SHA256 = (
-    "c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8"
-)
-APEX_PUBKEY_SHA256 = (
-    "7728e30f50bfa5cea165f473175a08803f6a8346642b5aa10913e9d9e6defef6"
-)
-APEX_PAYLOAD_SIZE = 39145472
-APEX_MANIFEST_PACKAGE = "com.android.tethering"
-BPF_CHECKS = (
-    ("bin/netbpfload", 102536, 0xC0A4, "09000014"),
-    ("bin/netbpfload", 102536, 0xC0D8, "06000014"),
-    ("bin/netbpfload", 102536, 0xC100, "09000014"),
-    ("lib64/libnetd_updatable.so", 103648, 0x91C4, "34000014"),
-    ("etc/bpf/mainline/netd.o", 510600, 0x2D80C, "000001"),
-    ("etc/bpf/mainline/netd.o", 510600, 0x2DE60, "000001"),
-)
 
-BRANDING_LINE = "ro.mi.os.version.incremental=for x1s by tt:@flobrg59"
+def _positive_int(value, where):
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError("%s must be a positive integer" % where)
+    return value
+
+
+def validate_version_config(cfg, source):
+    if not isinstance(cfg, dict):
+        raise ValueError("%s: top-level JSON must be an object" % source)
+    version = cfg.get("version")
+    if not isinstance(version, str) or not version:
+        raise ValueError("%s: missing version string" % source)
+    labels = cfg.get("partition_labels")
+    if (not isinstance(labels, list) or len(labels) != 6
+            or any(not isinstance(x, str) or not x for x in labels)
+            or len(set(labels)) != 6):
+        raise ValueError("%s: partition_labels must list six unique labels" % source)
+    table = cfg.get("super_table")
+    if not isinstance(table, dict):
+        raise ValueError("%s: missing super_table object" % source)
+    if not isinstance(table.get("group"), str) or not table["group"]:
+        raise ValueError("%s: super_table.group must be a string" % source)
+    _positive_int(table.get("group_max"), "%s: super_table.group_max" % source)
+    _positive_int(table.get("device_size"), "%s: super_table.device_size" % source)
+    parts = table.get("partitions")
+    if not isinstance(parts, dict) or set(parts) != set(labels):
+        raise ValueError("%s: super_table.partitions must match partition_labels" % source)
+    for name in labels:
+        item = parts[name]
+        if not isinstance(item, dict):
+            raise ValueError("%s: partition %s must be an object" % (source, name))
+        _positive_int(item.get("size"), "%s: %s.size" % (source, name))
+        _positive_int(item.get("start_sector"), "%s: %s.start_sector" % (source, name))
+        if item["size"] % 512:
+            raise ValueError("%s: %s.size is not a multiple of 512" % (source, name))
+    needed = cfg.get("needed_partitions")
+    if (not isinstance(needed, list) or not needed
+            or any(x not in labels for x in needed)):
+        raise ValueError("%s: needed_partitions must be labels" % source)
+    apex = cfg.get("apex")
+    if not isinstance(apex, dict):
+        raise ValueError("%s: missing apex object" % source)
+    for key in ("path_in_system", "cert_sha256", "pubkey_sha256",
+                "manifest_package"):
+        if not isinstance(apex.get(key), str) or not apex[key]:
+            raise ValueError("%s: apex.%s must be a string" % (source, key))
+    _positive_int(apex.get("payload_size"), "%s: apex.payload_size" % source)
+    bpf = cfg.get("bpf_checks")
+    if not isinstance(bpf, list) or not bpf:
+        raise ValueError("%s: bpf_checks must be a non-empty list" % source)
+    for i, item in enumerate(bpf):
+        where = "%s: bpf_checks[%d]" % (source, i)
+        if not isinstance(item, dict):
+            raise ValueError("%s must be an object" % where)
+        for key in ("path", "bytes"):
+            if not isinstance(item.get(key), str) or not item[key]:
+                raise ValueError("%s.%s must be a string" % (where, key))
+        _positive_int(item.get("size"), "%s.size" % where)
+        off = item.get("offset")
+        if isinstance(off, str):
+            try:
+                off_int = int(off, 0)
+            except ValueError:
+                raise ValueError("%s.offset is not an integer" % where)
+        elif isinstance(off, int) and not isinstance(off, bool):
+            off_int = off
+        else:
+            raise ValueError("%s.offset must be an integer or hex string" % where)
+        if off_int < 0:
+            raise ValueError("%s.offset must be >= 0" % where)
+        try:
+            bytes.fromhex(item["bytes"])
+        except ValueError:
+            raise ValueError("%s.bytes is not valid hex" % where)
+    branding = cfg.get("branding")
+    if not isinstance(branding, dict):
+        raise ValueError("%s: missing branding object" % source)
+    for key in ("property", "name"):
+        if not isinstance(branding.get(key), str) or not branding[key]:
+            raise ValueError("%s: branding.%s must be a string" % (source, key))
+    selinux = cfg.get("selinux")
+    if not isinstance(selinux, dict):
+        raise ValueError("%s: missing selinux object" % source)
+    counts = selinux.get("allow_rule_counts")
+    required_counts = ("IFingerprint", "IXiaomiFingerprint", "fingerprint_union",
+                       "IDisplayFeature", "displayfeature_service",
+                       "IPerf/IUniperf", "hyos_perf_service")
+    if not isinstance(counts, dict):
+        raise ValueError("%s: selinux.allow_rule_counts must be an object" % source)
+    for key in required_counts:
+        _positive_int(counts.get(key), "%s: selinux.allow_rule_counts.%s" % (source, key))
+    _positive_int(selinux.get("displayfeature_property_contexts"),
+                  "%s: selinux.displayfeature_property_contexts" % source)
+    sizes = cfg.get("sizes")
+    if not isinstance(sizes, dict):
+        raise ValueError("%s: missing sizes object" % source)
+    for key in ("super_partition", "super_image", "boot_partition",
+                "boot_image", "dtbo_partition", "dtbo_image"):
+        _positive_int(sizes.get(key), "%s: sizes.%s" % (source, key))
+    return cfg
+
+
+def load_version_configs():
+    if not VERSIONS_DIR.is_dir():
+        raise RuntimeError("missing version data directory: %s" % VERSIONS_DIR)
+    configs = {}
+    for path in sorted(VERSIONS_DIR.glob("*.json")):
+        try:
+            cfg = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise RuntimeError("cannot read version data %s: %s" % (path, exc))
+        validate_version_config(cfg, str(path))
+        version = cfg["version"]
+        if version in configs:
+            raise RuntimeError("duplicate version %s in %s" % (version, path))
+        configs[version] = cfg
+    if not configs:
+        raise RuntimeError("no version data files in %s" % VERSIONS_DIR)
+    return configs
+
+
+def read_flash_info_version(zip_path):
+    try:
+        with zipfile.ZipFile(zip_path) as zf:
+            names = zf.namelist()
+            if names.count("FLASH-INFO.txt") != 1:
+                raise ValueError("zip must contain exactly one FLASH-INFO.txt")
+            text = zf.read("FLASH-INFO.txt").decode("utf-8", "replace")
+    except zipfile.BadZipFile as exc:
+        raise ValueError("unreadable zip: %s" % exc)
+    versions = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith("VERSION="):
+            versions.append(line.split("=", 1)[1].strip())
+    if len(versions) != 1 or not versions[0]:
+        raise ValueError(
+            "FLASH-INFO.txt must have exactly one non-empty VERSION line, found %d"
+            % len(versions))
+    return versions[0]
+
+
+def load_config_for_zip(zip_path):
+    version = read_flash_info_version(zip_path)
+    configs = load_version_configs()
+    if version not in configs:
+        raise ValueError(
+            "unknown FLASH-INFO VERSION '%s'; known versions: %s"
+            % (version, ", ".join(sorted(configs))))
+    return configs[version]
+
 FSTAB_PATH = "system/etc/fstab.exynos990"
 FSTAB_EXPECTED = {
     "system": ("/system", "erofs", ("wait", "logical", "first_stage_mount")),
@@ -295,7 +418,71 @@ def parse_super_head(head):
 
 
 # ---------------------------------------------------------------- zip/super
-def carve_super(zip_path, outdir):
+def validate_super_meta(meta, cfg):
+    table = cfg["super_table"]
+    labels = cfg["partition_labels"]
+    expected_group = table["group"]
+    expected_group_max = table["group_max"]
+    expected_device_size = table["device_size"]
+    expected_partitions = {
+        name: (table["partitions"][name]["size"],
+               table["partitions"][name]["start_sector"])
+        for name in labels
+    }
+    part_by_name = {p["name"]: p for p in meta["partitions"]}
+    problems = []
+    if set(part_by_name) != set(expected_partitions):
+        problems.append("partition names %s, expected %s" % (
+            sorted(part_by_name), sorted(expected_partitions)))
+    else:
+        for pname in labels:
+            want_size, want_sector = expected_partitions[pname]
+            p = part_by_name[pname]
+            if p["size"] != want_size:
+                problems.append("%s size %d, want %d" % (
+                    pname, p["size"], want_size))
+            gidx = p["group"]
+            gname = meta["groups"][gidx][0] if gidx < len(meta["groups"]) else "?"
+            if gname != expected_group:
+                problems.append("%s group %r, want %s" % (
+                    pname, gname, expected_group))
+            if p["attributes"] != 1:
+                problems.append("%s attributes 0x%x, want readonly 0x1" % (
+                    pname, p["attributes"]))
+            if len(p["extents"]) != 1:
+                problems.append("%s has %d extents, want 1" % (
+                    pname, len(p["extents"])))
+                continue
+            sectors, ttype, tdata, _tsource = p["extents"][0]
+            if ttype != 0:
+                problems.append("%s extent type %d, want linear 0" % (
+                    pname, ttype))
+            if tdata != want_sector:
+                problems.append("%s start sector %d, want %d" % (
+                    pname, tdata, want_sector))
+            if sectors * SECTOR != want_size:
+                problems.append("%s extent bytes %d, want %d" % (
+                    pname, sectors * SECTOR, want_size))
+    if not any(g[0] == expected_group and g[2] == expected_group_max
+               for g in meta["groups"]):
+        problems.append("group %s maximum is not %d" % (
+            expected_group, expected_group_max))
+    bdev = [b for b in meta["block_devices"] if b["name"] == "super"]
+    if not bdev or bdev[0]["size"] != expected_device_size:
+        problems.append("block device super size is not %d" % expected_device_size)
+    if problems:
+        raise ValueError("; ".join(problems))
+    detail = (
+        "metadata %d.%d, group %s max %d, slots %d; " % (
+            meta["major"], meta["minor"], expected_group,
+            expected_group_max, meta["slots"])
+        + " ".join("%s=%d@%d" % (
+            name, expected_partitions[name][0], expected_partitions[name][1])
+            for name in labels))
+    return expected_partitions, detail
+
+
+def carve_super(zip_path, outdir, cfg):
     """Parse super.img from the zip and write only the needed partitions."""
     targets = {}
     with zipfile.ZipFile(zip_path) as zf:
@@ -305,51 +492,10 @@ def carve_super(zip_path, outdir):
         with zf.open("super.img") as src:
             head = src.read(262144)
             meta = parse_super_head(head)
+            expected_partitions, detail = validate_super_meta(meta, cfg)
             part_by_name = {p["name"]: p for p in meta["partitions"]}
-            if set(part_by_name) != set(EXPECTED_PARTITIONS):
-                raise ValueError("partition names %s, expected %s" % (
-                    sorted(part_by_name), sorted(EXPECTED_PARTITIONS)))
-            problems = []
-            for pname, (want_size, want_sector) in EXPECTED_PARTITIONS.items():
-                p = part_by_name[pname]
-                if p["size"] != want_size:
-                    problems.append("%s size %d, want %d" % (
-                        pname, p["size"], want_size))
-                gidx = p["group"]
-                gname = meta["groups"][gidx][0] if gidx < len(meta["groups"]) else "?"
-                if gname != EXPECTED_GROUP:
-                    problems.append("%s group %r, want %s" % (
-                        pname, gname, EXPECTED_GROUP))
-                if p["attributes"] != 1:
-                    problems.append("%s attributes 0x%x, want readonly 0x1" % (
-                        pname, p["attributes"]))
-                if len(p["extents"]) != 1:
-                    problems.append("%s has %d extents, want 1" % (
-                        pname, len(p["extents"])))
-                    continue
-                sectors, ttype, tdata, _tsource = p["extents"][0]
-                if ttype != 0:
-                    problems.append("%s extent type %d, want linear 0" % (
-                        pname, ttype))
-                if tdata != want_sector:
-                    problems.append("%s start sector %d, want %d" % (
-                        pname, tdata, want_sector))
-                if sectors * SECTOR != want_size:
-                    problems.append("%s extent bytes %d, want %d" % (
-                        pname, sectors * SECTOR, want_size))
-            # group and block device labels/sizes
-            if not any(g[0] == EXPECTED_GROUP and g[2] == EXPECTED_GROUP_MAX
-                       for g in meta["groups"]):
-                problems.append("group %s maximum is not %d" % (
-                    EXPECTED_GROUP, EXPECTED_GROUP_MAX))
-            bdev = [b for b in meta["block_devices"] if b["name"] == "super"]
-            if not bdev or bdev[0]["size"] != EXPECTED_DEVICE_SIZE:
-                problems.append("block device super size is not %d" % (
-                    EXPECTED_DEVICE_SIZE))
-            if problems:
-                raise ValueError("; ".join(problems))
 
-            for pname in NEEDED_PARTITIONS:
+            for pname in cfg["needed_partitions"]:
                 p = part_by_name[pname]
                 sectors, _t, tdata, _s = p["extents"][0]
                 start = tdata * SECTOR
@@ -389,14 +535,6 @@ def carve_super(zip_path, outdir):
                 if t["written"] != t["size"] or t["path"].stat().st_size != t["size"]:
                     raise ValueError("could not carve %s from super.img" % pname)
 
-            detail = (
-                "metadata %d.%d, group %s max %d, slots %d; " % (
-                    meta["major"], meta["minor"], EXPECTED_GROUP,
-                    EXPECTED_GROUP_MAX, meta["slots"])
-                + " ".join("%s=%d@%d" % (n, EXPECTED_PARTITIONS[n][0],
-                                         EXPECTED_PARTITIONS[n][1])
-                           for n in ("system", "system_ext", "product",
-                                     "mi_ext", "vendor", "odm")))
             return detail, {n: t["path"] for n, t in targets.items()}
 
 
@@ -477,7 +615,7 @@ def _chunk_digest(data, cd_off, eocd_off, block_start):
     return h.digest()
 
 
-def verify_apex_signature(path):
+def verify_apex_signature(path, cert_sha256):
     data = Path(path).read_bytes()
     magic = b"APK Sig Block 42"
     eocd = data.rfind(b"PK\x05\x06")
@@ -539,9 +677,9 @@ def verify_apex_signature(path):
             if not certs:
                 raise ValueError("%s has no certificate" % label)
             cert_hash = hashlib.sha256(certs[0]).hexdigest()
-            if cert_hash != APEX_CERT_SHA256:
+            if cert_hash != cert_sha256:
                 raise ValueError("%s certificate %s, want %s" % (
-                    label, cert_hash, APEX_CERT_SHA256))
+                    label, cert_hash, cert_sha256))
             sig_recs = _lp_records(sigs_blk)
             with tempfile.TemporaryDirectory() as td:
                 td = Path(td)
@@ -591,10 +729,17 @@ def debugfs_dump(payload, inner_path, out_path):
         raise RuntimeError("debugfs dump %s failed" % inner_path)
 
 
-def check_bpf(apex_payload, workdir):
+def check_bpf(apex_payload, workdir, bpf_checks):
     cache = {}
     problems = []
-    for inner, want_size, offset, want_hex in BPF_CHECKS:
+    summary = []
+    for item in bpf_checks:
+        inner = item["path"]
+        want_size = item["size"]
+        offset = (int(item["offset"], 0) if isinstance(item["offset"], str)
+                  else item["offset"])
+        want_hex = item["bytes"]
+        summary.append("%s@0x%x=%s" % (inner, offset, want_hex))
         if inner not in cache:
             out = Path(workdir) / Path(inner).name
             debugfs_dump(apex_payload, "/" + inner, str(out))
@@ -610,8 +755,7 @@ def check_bpf(apex_payload, workdir):
                 inner, offset, got, want_hex))
     if problems:
         return False, "; ".join(problems)
-    return True, "netbpfload@0xc0a4/0xc0d8/0xc100=09/06/09..., " \
-                 "libnetd_updatable.so@0x91c4=34000014, netd.o@0x2d80c/0x2de60=000001"
+    return True, ", ".join(summary)
 
 
 # ------------------------------------------------------------ ELF NEEDED
@@ -744,7 +888,7 @@ def split_contexts(path):
     return out
 
 
-def check_selinux(system_tree, vendor_tree):
+def check_selinux(system_tree, vendor_tree, selinux_cfg):
     sel = Path(vendor_tree) / "etc/selinux"
     plat_sc = split_contexts(
         Path(system_tree) / "system/etc/selinux/plat_service_contexts")
@@ -782,17 +926,17 @@ def check_selinux(system_tree, vendor_tree):
                           if "hyos_displayfeature_service" in l)
     perf_rules = sum(1 for l in allows if "hyos_perf" in l)
     perf_service = sum(1 for l in allows if "hyos_perf_service" in l)
-    # China vendor_sepolicy.cil has 24 displayfeature, 23 perf and 5
-    # perf-service allow rules (Global has 26/26/6). The fingerprint counts
-    # and the 163 displayfeature property contexts are the same as Global.
+    counts_cfg = selinux_cfg["allow_rule_counts"]
+    want_prop = selinux_cfg["displayfeature_property_contexts"]
     counts = {
-        "IFingerprint": (fp_domain, 38),
-        "IXiaomiFingerprint": (fp_ext, 3),
-        "fingerprint_union": (fp_union, 40),
-        "IDisplayFeature": (display_rules, 24),
-        "displayfeature_service": (display_service, 3),
-        "IPerf/IUniperf": (perf_rules, 23),
-        "hyos_perf_service": (perf_service, 5),
+        "IFingerprint": (fp_domain, counts_cfg["IFingerprint"]),
+        "IXiaomiFingerprint": (fp_ext, counts_cfg["IXiaomiFingerprint"]),
+        "fingerprint_union": (fp_union, counts_cfg["fingerprint_union"]),
+        "IDisplayFeature": (display_rules, counts_cfg["IDisplayFeature"]),
+        "displayfeature_service": (display_service,
+                                   counts_cfg["displayfeature_service"]),
+        "IPerf/IUniperf": (perf_rules, counts_cfg["IPerf/IUniperf"]),
+        "hyos_perf_service": (perf_service, counts_cfg["hyos_perf_service"]),
     }
     for label, (got, want) in counts.items():
         if got != want:
@@ -804,8 +948,9 @@ def check_selinux(system_tree, vendor_tree):
         prop_count = sum(
             1 for l in prop_path.read_text(encoding="utf-8", errors="replace").splitlines()
             if "u:object_r:vendor_displayfeature_prop:s0" in l)
-    if prop_count != 163:
-        problems.append("displayfeature property contexts=%d, want 163" % prop_count)
+    if prop_count != want_prop:
+        problems.append("displayfeature property contexts=%d, want %d" % (
+            prop_count, want_prop))
     fc_lines = []
     fc_path = sel / "vendor_file_contexts"
     if fc_path.is_file():
@@ -828,11 +973,11 @@ def check_selinux(system_tree, vendor_tree):
     else:
         problems.append("precompiled_sepolicy is missing")
     detail = (
-        "IFingerprint=38, IXiaomiFingerprint=3, IDisplayFeature=%d, "
+        "IFingerprint=%d, IXiaomiFingerprint=%d, IDisplayFeature=%d, "
         "IPerf/IUniperf=%d, service_contexts=%d/5, manifests=%d/5, "
         "property_contexts=%d, file_contexts=%d/4, compiled_symbols=%d/%d" % (
-            display_rules, perf_rules, svc_ok, manifests_ok, prop_count,
-            fc_ok, symbols_ok, len(SELINUX_COMPILED_SYMBOLS)))
+            fp_domain, fp_ext, display_rules, perf_rules, svc_ok, manifests_ok,
+            prop_count, fc_ok, symbols_ok, len(SELINUX_COMPILED_SYMBOLS)))
     if problems:
         return False, "; ".join(problems[:8])
     return True, detail
@@ -946,18 +1091,21 @@ def check_fstab(boot_data):
 
 
 # ---------------------------------------------------------------- branding
-def check_branding(mi_ext_img):
+def check_branding(mi_ext_img, branding_cfg):
     data = cat_erofs(mi_ext_img, "/etc/build.prop")
     text = data.decode("utf-8", "replace")
     lines = text.splitlines()
+    prop = branding_cfg["property"]
+    prefix = prop + "="
+    expected = prefix + branding_cfg["name"]
     hits = [(i + 1, l) for i, l in enumerate(lines)
-            if l.startswith("ro.mi.os.version.incremental=")]
+            if l.startswith(prefix)]
     if len(hits) != 1:
-        return False, "expected one ro.mi.os.version.incremental line, found %d" % len(hits)
+        return False, "expected one %s line, found %d" % (prop, len(hits))
     lineno, line = hits[0]
-    if line != BRANDING_LINE:
-        return False, "line %d is %r, want %r" % (lineno, line, BRANDING_LINE)
-    return True, "line %d is %s" % (lineno, BRANDING_LINE)
+    if line != expected:
+        return False, "line %d is %r, want %r" % (lineno, line, expected)
+    return True, "line %d is %s" % (lineno, expected)
 
 
 # --------------------------------------------------------------------- main
@@ -969,12 +1117,17 @@ def main(argv):
     if not os.path.isfile(zip_path):
         print("semantic-audit.py: no such file: %s" % zip_path, file=sys.stderr)
         return 2
+    try:
+        cfg = load_config_for_zip(zip_path)
+    except Exception as exc:
+        print("semantic-audit.py: refusing zip: %s" % exc, file=sys.stderr)
+        return 1
     workdir.mkdir(parents=True, exist_ok=True)
 
     # Check 1: super table and partition carving.
     parts = None
     try:
-        detail, parts = carve_super(zip_path, workdir)
+        detail, parts = carve_super(zip_path, workdir, cfg)
         emit("OK", "super", detail)
     except Exception as exc:
         emit("BAD", "super", str(exc))
@@ -1001,34 +1154,38 @@ def main(argv):
             emit("BAD", "selinux", "cannot extract vendor.img: %s" % exc)
 
         if system_extracted:
-            apex_path = system_tree / APEX_PATH_IN_SYSTEM
+            apex_cfg = cfg["apex"]
+            apex_path = system_tree / apex_cfg["path_in_system"]
             try:
                 if not apex_path.is_file():
                     raise ValueError("missing %s" % apex_path)
-                apex_data, schemes = verify_apex_signature(apex_path)
+                apex_data, schemes = verify_apex_signature(
+                    apex_path, apex_cfg["cert_sha256"])
                 with zipfile.ZipFile(apex_path) as az:
                     names = az.namelist()
-                    if az.getinfo("apex_payload.img").file_size != APEX_PAYLOAD_SIZE:
+                    if az.getinfo("apex_payload.img").file_size != apex_cfg["payload_size"]:
                         raise ValueError("apex_payload.img size %d, want %d" % (
                             az.getinfo("apex_payload.img").file_size,
-                            APEX_PAYLOAD_SIZE))
+                            apex_cfg["payload_size"]))
                     pub = az.read("apex_pubkey")
                     pub_sha = hashlib.sha256(pub).hexdigest()
-                    if pub_sha != APEX_PUBKEY_SHA256:
+                    if pub_sha != apex_cfg["pubkey_sha256"]:
                         raise ValueError("apex_pubkey sha256 %s, want %s" % (
-                            pub_sha, APEX_PUBKEY_SHA256))
+                            pub_sha, apex_cfg["pubkey_sha256"]))
                     man = az.read("apex_manifest.pb")
-                    if APEX_MANIFEST_PACKAGE.encode() not in man:
-                        raise ValueError("apex_manifest.pb lacks %s" % APEX_MANIFEST_PACKAGE)
+                    if apex_cfg["manifest_package"].encode() not in man:
+                        raise ValueError("apex_manifest.pb lacks %s" % apex_cfg["manifest_package"])
                     payload_path = workdir / "apex_payload.img"
                     with az.open("apex_payload.img") as src, open(payload_path, "wb") as dst:
                         shutil.copyfileobj(src, dst, 4 * 1024 * 1024)
                 emit("OK", "apex",
                      "%s signature verified with AOSP cert %s; apex_pubkey matches %s; payload %d bytes" % (
-                         schemes, APEX_CERT_SHA256, APEX_PUBKEY_SHA256[:16] + "...",
-                         APEX_PAYLOAD_SIZE))
+                         schemes, apex_cfg["cert_sha256"],
+                         apex_cfg["pubkey_sha256"][:16] + "...",
+                         apex_cfg["payload_size"]))
                 try:
-                    ok_bpf, bpf_detail = check_bpf(payload_path, workdir)
+                    ok_bpf, bpf_detail = check_bpf(
+                        payload_path, workdir, cfg["bpf_checks"])
                     emit("OK" if ok_bpf else "BAD", "bpf", bpf_detail)
                 except Exception as exc:
                     emit("BAD", "bpf", str(exc))
@@ -1053,7 +1210,7 @@ def main(argv):
     # Check 5: SELinux rules for the five interfaces.
     if parts is not None and vendor_extracted and system_extracted:
         try:
-            ok_sel, detail = check_selinux(system_tree, vendor_tree)
+            ok_sel, detail = check_selinux(system_tree, vendor_tree, cfg["selinux"])
             emit("OK" if ok_sel else "BAD", "selinux", detail)
         except Exception as exc:
             emit("BAD", "selinux", str(exc))
@@ -1061,7 +1218,7 @@ def main(argv):
     # Check 6: mi_ext branding.
     if parts is not None:
         try:
-            ok_brand, detail = check_branding(parts["mi_ext"])
+            ok_brand, detail = check_branding(parts["mi_ext"], cfg["branding"])
             emit("OK" if ok_brand else "BAD", "branding", detail)
         except Exception as exc:
             emit("BAD", "branding", str(exc))
