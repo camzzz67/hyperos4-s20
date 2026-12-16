@@ -16,7 +16,9 @@ boot, a black screen, or a phone that returns to TWRP after flashing
 1. Do not format, wipe, reflash or restore while the current logs are still
    only on the phone. TWRP keeps the installer logs in `/tmp`, which is RAM
    and is lost on reboot. Boot and dtbo backups are in
-   `/sdcard/HyperOS4-backup/`; **Format Data erases `/sdcard`**.
+   `/sdcard/HyperOS4-backup/`, or in `/tmp/HyperOS4-backup/` only when
+   `/sdcard` was not mounted (that fallback is lost on reboot).
+   **Format Data erases `/sdcard`**.
 2. Keep a microSD card in the phone when possible. TWRP mounts it at
    `/external_sd` on the reference build. If it is not mounted, use
    `/tmp/hyperos-diag` and pull the files over ADB.
@@ -78,8 +80,9 @@ mkdir -p "$EX" 2>/dev/null || { EX=/tmp/hyperos-diag; mkdir -p "$EX"; }
   echo "== install-logical log =="
   cat /tmp/hyperos4-install-logical.log 2>&1
   echo "== backups =="
-  ls -l /sdcard/HyperOS4-backup 2>&1
+  ls -l /sdcard/HyperOS4-backup /tmp/HyperOS4-backup 2>&1
   sha256sum /sdcard/HyperOS4-backup/boot.img /sdcard/HyperOS4-backup/dtbo.img 2>&1
+  sha256sum /tmp/HyperOS4-backup/boot.img /tmp/HyperOS4-backup/dtbo.img 2>&1
 } > "$EX/installer-and-backup.txt" 2>&1
 
 cp /tmp/hyperos4-update-binary.log /tmp/hyperos4-install-logical.log "$EX" 2>/dev/null
@@ -190,9 +193,10 @@ The installer logs come before any of these interpretations.
 
 | Log or symptom | Meaning | First action |
 |---|---|---|
-| Installer ends in `REFUSED code 3`, 39 or 44 before the super write | Wrong model/zip/entry or `check-super.sh` refusal (its 10/11/12 become 3), backup failed, or image bigger than the partition. No partition was written. | Read the log; verify model, zip SHA-256 and free space on `/sdcard`; do not force another package. |
-| `REFUSED code 3` with `E1001: boot.img/dtbo.img is not in the zip`, or code 41, after `super written and read back` | The zip was incomplete/damaged after the `super` write; the later check fired too late. `super` may already hold HyperOS. | Do not boot; check the full zip SHA-256 on a computer; restore `boot`/`dtbo` from backup and restore `super` as in section 6. |
-| Codes 36, 37, 45 or 46 | `dd` failed or the SHA-256 readback differs from `images.sha256` for `super`, `boot` or `dtbo`. The written partition is not verified. | Do not boot. Restore `boot`/`dtbo` from `/sdcard/HyperOS4-backup/`; restore `super` from a ROM zip, `restore-v1.0.0` + ROM, or stock Odin firmware. |
+| Installer ends in `REFUSED code 3`, 10–15, 39, 41, 42, 43, 44 or 47–49 before any write | Wrong model/zip/entry/tool, FLASH-INFO/table/partition refusal, missing fingerprint, backup failure or image bigger than its partition. Pre-write checks run before the first write; no partition was written. | Read the log; verify model, published zip SHA-256 and free space on `/sdcard`; do not force another package. |
+| Codes 37 or 44 before any write | Source SHA-256 mismatch of `boot`/`dtbo`, or `boot`/`dtbo` entry over its partition bound. Nothing was written. | Verify the published zip SHA-256 on a computer and use a complete copy. |
+| Code 45, or code 46 with a readback mismatch | The `super` write failed or its readback SHA-256 differs from `images.sha256`. `super` may be partial or wrong; pre-write source check catches source mismatch with code 46 before any write. | Do not boot. Restore `boot`/`dtbo` from `/sdcard/HyperOS4-backup/`; restore `super` from a ROM zip, `restore-v1.0.0` + ROM, or stock Odin firmware. |
+| Codes 36 or 37 after `super` was written | `super` was written and verified, then `boot`/`dtbo` write failed or readback differed. | Do not boot; restore `boot`/`dtbo` backups and restore `super` or reflash the zip. |
 | Black screen or no Samsung logo after the reboot | The kernel or boot image did not start before userspace. SELinux and HAL logs will not exist. | Restore `boot`/`dtbo` from backup; if it still fails, restore stock firmware with Odin. |
 | Stuck on boot animation, no `sys.boot_completed=1` | Kernel started; init, first-stage mount, SELinux, data encryption or a service is blocking. | Capture pstore, TWRP logs and ADB logcat if possible; see the rows below. |
 | `fs_mgr: Failed to mount` for `/system`, `/vendor`, `/product` or `/odm`, or `erofs:` read errors | The logical partition table or a mounted logical partition is unreadable/corrupt, or the first-stage fstab cannot mount it. `/odm` is required at `/odm`; `/mnt/vendor/mi_ext` has `nofail`, so missing `mi_ext` alone should not stop first-stage mount but breaks HyperOS features and branding. | Recheck the installer readback result; restore/reflash `super`; do not edit the fstab blindly. |
@@ -208,8 +212,9 @@ The installer logs come before any of these interpretations.
 Order of operations after a failed first boot:
 
 1. Copy `/external_sd/hyperos-diag/` (or `/tmp/hyperos-diag/`) to a computer.
-2. Keep `/sdcard/HyperOS4-backup/boot.img` and `dtbo.img` safe; copy them to
-   the microSD/computer before any Format Data.
+2. Keep `/sdcard/HyperOS4-backup/boot.img` and `dtbo.img` safe (or
+   `/tmp/HyperOS4-backup/` if `/sdcard` was not mounted; copy it before
+   rebooting); copy them to the microSD/computer before any Format Data.
 3. Only then follow the recovery paths:
    - Restore `boot` and `dtbo` in TWRP **Install > Install Image** (select
      Boot for `boot.img`, Dtbo for `dtbo.img`; never swap them).

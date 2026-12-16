@@ -9,12 +9,14 @@ Published 16 December 2026.
 
 ## Download
 
-- **GoFile (direct file):** <https://gofile.io/d/CpQO0CEW>
+- **GoFile (direct file):** <https://gofile.io/d/TjKWW67I>
 - **GitHub release `v1-hyperos4`:**
   <https://github.com/camzzz67/hyperos4-s20/releases/tag/v1-hyperos4>
 - **Release record and installation guide:**
   [`docs/RELEASE-HYPEROS4.md`](RELEASE-HYPEROS4.md),
   [`docs/INSTALL.md`](INSTALL.md)
+- **First-boot diagnostic plan:**
+  [`docs/BOOT-DIAGNOSTIC.md`](BOOT-DIAGNOSTIC.md)
 
 GitHub release assets are limited to 2 GiB, so the 9.4 GB zip is hosted on
 GoFile. The GitHub release also attaches `FLASH-INFO.txt` and carries the
@@ -25,11 +27,11 @@ same sizes, hashes and link.
 | Item | Value |
 |---|---:|
 | File | `HyperOS4-S20.zip` |
-| Size | 9 437 106 850 bytes |
-| SHA-256 | `f243579f02cd2c12c6553fd591c7c8f1ba76ad408a2956343d7b511763a046b6` |
-| MD5 | `e833e6a03043ef5b538d30d569a87ab0` |
+| Size | 9 437 111 920 bytes |
+| SHA-256 | `4340add8de227fb645f3843c4cb20014dfed88cef8929a2e7b28be31a0706be7` |
+| MD5 | `bdd0963c15e17ffd1e2d6d8279bc72c3` |
 | Audit | PASS, 36 checks, 0 blocking problems |
-| `FLASH-INFO.txt` | 2 603 bytes, inside the zip and attached to the GitHub release |
+| `FLASH-INFO.txt` | 3 791 bytes, inside the zip and attached to the GitHub release |
 
 Check the file on a computer before flashing:
 
@@ -38,10 +40,15 @@ sha256sum HyperOS4-S20.zip
 md5sum HyperOS4-S20.zip
 ```
 
-GoFile upload verification: HTTP 200 from the upload, JSON status `ok`,
-returned size 9 437 106 850 bytes (matches), returned MD5
-`e833e6a03043ef5b538d30d569a87ab0` (matches), and download page HTTP 200.
-The link is recorded in `reports/release-url-hyperos4.txt`.
+Downloaded-file verification (16 December 2026): the file served by the GoFile
+download page was fetched from the storage server (HTTP 206/200 range support,
+9 437 111 920 bytes) and re-hashed. Its SHA-256 is
+`4340add8de227fb645f3843c4cb20014dfed88cef8929a2e7b28be31a0706be7` and its
+MD5 is `bdd0963c15e17ffd1e2d6d8279bc72c3`; both match the local zip
+byte-for-byte. The upload response was HTTP 200 with status `ok`, returned
+size 9 437 111 920 bytes and returned MD5
+`bdd0963c15e17ffd1e2d6d8279bc72c3`; the download page returned HTTP 200. The
+link is recorded in `reports/release-url-hyperos4.txt`.
 
 ## What the zip contains
 
@@ -88,9 +95,13 @@ The link is recorded in `reports/release-url-hyperos4.txt`.
    erases `/sdcard`, including the installer backup folder; copy the zip
    again or keep it on the microSD card.
 5. Choose **Install**, select `HyperOS4-S20.zip` and confirm. Do not interrupt
-   the flash or disconnect the phone. The installer backs up `boot` and
-   `dtbo` to `/sdcard/HyperOS4-backup/`, writes `super.img` in one pass, then
-   writes `boot.img` and `dtbo.img`, with SHA-256 readback for each.
+   the flash or disconnect the phone. Before writing, the installer validates
+   `FLASH-INFO.txt`, the real `super` partition, the liblp table and the
+   source SHA-256 of the images. It backs up `boot` and `dtbo` once to
+   `/sdcard/HyperOS4-backup/` (fallback `/tmp/HyperOS4-backup` only when
+   `/sdcard` is not mounted), writes `super.img` in one pass, then writes
+   `boot.img` and `dtbo.img`, with SHA-256 readback for each. The pre-write
+   source check adds time to the flash.
 6. Success ends with `done: super, boot and dtbo are written and read back`
    and exit code 0. Reboot to **System**; the first start can take several
    minutes.
