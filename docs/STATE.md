@@ -79,3 +79,13 @@ From `docs/DEVICE.md` (`originos7-s20`, same phone):
   Settings > About phone display remain to be confirmed on a physical phone;
   the static checks for branding and settings are in `docs/SETTINGS.md` and
   `docs/FIXES.md`.
+
+## 6. Installer refusal codes (16 December 2026)
+
+| Zip | `check-super.sh` refusal codes |
+|---|---|
+| Global `v1-hyperos4` (published) | 10 to 15 (super checks only) |
+| China `v1-hyperos4-china` (published) | 10 to 21 (super, boot and dtbo checks) |
+
+The next Global build will use the China installer chain and carry codes 16 to
+21. No build date is promised.
