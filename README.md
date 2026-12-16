@@ -124,7 +124,7 @@ Full detail in [`docs/OBSTACLES.md`](docs/OBSTACLES.md):
 | `tools/audit/selftest.sh` | PASS: safe fake zip accepted, unsafe and oversized fake zips refused |
 | Syntax (`bash -n`, `py_compile`) | No error |
 
-The ROM zip is published as release `v1-hyperos4`; no boot on a phone has been observed.
+The rebuilt ROM zips are published as releases `v2-hyperos4-china` (China, recommended; GoFile <https://gofile.io/d/NYGyvabR>) and `v2-hyperos4` (Global; GoFile <https://gofile.io/d/mIOZANBm>) with fixed 64-bit installer scripts. No boot on a phone has been observed.
 
 ## Repository layout
 
@@ -145,11 +145,17 @@ The ROM zip is published as release `v1-hyperos4`; no boot on a phone has been o
 
 ## Published ROM and remaining phone checks
 
-The published `v1-hyperos4` zip brings the TWRP ROM with the maximum of working features, flagship experience
+The published v2 zips bring the TWRP ROM with the maximum of working features, flagship experience
 (blur, 120 Hz, fast animations), Play Store and Google services, root options
 (KernelSU, Magisk, APatch, ReSukiSU), minimal debloat, Settings > About phone
 showing `for x1s by tt:@flobrg59`, FR/EN/ES install guides, and every source
-with provenance and licence.
+with provenance and licence. The corrected zips keep the v1 images byte for
+byte and fix the 64-bit installer checks, the boot/dtbo check, the installer
+without `OUTFD` and the complete `FLASH-INFO.txt`. The old `v1-hyperos4-china`
+and `v1-hyperos4` releases are archived unchanged. Nothing has been flashed or
+booted on a phone; TWRP installation, mounting of the six partitions, first
+boot, display, touch, radio, audio, cameras, fingerprint, Wi-Fi, Bluetooth and
+calls remain to prove.
 
 ## Licence and disclaimer
 
