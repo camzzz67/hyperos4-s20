@@ -109,3 +109,41 @@ If TWRP does not open: use Download mode and Odin with the stock firmware.
 Logs are lost unless they were copied first. The installer never writes
 `vbmeta`, `metadata`, `userdata`, bootloader, recovery, modem or EFS.
 More detail: [INSTALL.md](INSTALL.md), [BOOT-DIAGNOSTIC.md](BOOT-DIAGNOSTIC.md).
+
+## 3. Triage the captured folder
+
+Run the read-only triage tool on the whole capture folder:
+
+```sh
+python3 tools/device/triage-boot.py hyperos-s20-logs-<date>
+python3 tools/device/triage-boot.py hyperos-s20-logs-<date> --json
+```
+
+It reads `pstore/` (`console-ramoops*`, `pmsg*`, `dmesg*`), `last_kmsg*`,
+`dmesg*`, `logcat*`, installer logs, captured cmdline/getprop/state/props keys
+and decompresses `.enc.z` (raw deflate) and `.gz`. It excludes TWRP/recovery
+logs (`twrp-dmesg.txt`, `recovery.log`, `proc-mounts.txt`) from failed-boot
+diagnosis, and labels the current `/proc/cmdline` and `getprop` as context
+only (TWRP kernel, not the failed HyperOS boot).
+
+Output:
+
+- **(a) Facts:** real boot cmdline and whether `androidboot.slot_suffix` is
+  present; mount result per partition (`ext4`/`erofs`); AVC lines; keymaster/
+  TEEGRIS/keystore2 errors; `ENOSYS`/`epoll_pwait2`; oops/panic; whether
+  `sys.boot_completed=1` was seen.
+- **(b) Probable cause(s):** ranked candidates from the ordered list in
+  `reports/VERDICT-FIRST-BOOT.md` (1-9), each with high/medium/low certainty
+  and evidence lines. `boot_completed=1` reports no failure; missing logs
+  report `undetermined` instead of guessing.
+- **(c) Next action:** one concrete step for the leading cause.
+
+Exit status is 0 when a triage was produced, 2 for an unreadable folder.
+The current zip also matches the NetBpfLoad signature (cause 6, high
+certainty, with a specific patch/re-sign action). Tests:
+`python3 tools/device/test-triage-boot.py` (14 synthetic fixtures: each cause
+1-9, NetBpfLoad gate, boot_completed, ext4->erofs fallback, missing logs, TWRP
+exclusion). Passing the real `originos7-s20` OriginOS v9 panic excerpt
+(not HyperOS, no invented lines) gives cause #2 first-stage mount/root switch,
+high certainty. Use the tool output as evidence with the capture folder, not
+as proof of a boot.
