@@ -172,7 +172,7 @@ Stop if `adb devices` is empty, the push fails, or the hash differs.
 Follow this order:
 
 1. **Optional but recommended for a clean start: format data manually.**
-   In TWRP go to **Wipe > Format Data** and confirm. This erases `/sdcard`,
+   In TWRP go to **Wipe > Format Data** and confirm.    This erases `/sdcard`,
    including any zip or `/sdcard/HyperOS4-backup` folder already there. Do
    this **before** flashing so the installer makes its fresh backup after the
    format. The zip does not format data by itself. If you want to keep
@@ -443,28 +443,27 @@ Detailed measurements are in [`docs/STATE.md`](STATE.md), sections 9 and 10.
   `fs_mgr_create_canonical_mount_point()` creates `/mnt/vendor/mi_ext`.
   Runtime policy load, AVC denials and `vendor_init` service rules remain
   untested.
-- **AVB/dm-verity (static proof, 16 December 2026):** `boot.img` header v2
-  has no flags field, its cmdline and extra_cmdline are all zero, and the
-  file ends at the DTB with no AVB footer/signature. Both fstabs have no
-  `avb`/`avb_keys`/`verify`/`verity` rows, and AOSP `fs_mgr` starts AVB only
-  for rows with the `avb` flag; dm-verity is compiled in but never requested.
-  The installer never writes `vbmeta`. The phone `vbmeta` is not dumped in
-  the workspace; the HyOS990 notes say the factory vbmeta has `flags = 3`
-  (verification and hashtree disabled, unlocked bootloader). The common
-  `dtbo.img` carries an unsigned local AVB footer (`AVBf` at 8 388 544,
-  embedded `AVB0` flags 0), recorded in `STATE.md` section 11.2. Static risk
-  of AVB/dm-verity blocking mount/boot is therefore excluded **if** the phone
-  vbmeta really has flags 3; actual vbmeta bytes and bootloader behavior
-  remain to confirm (the log kit records the four flag bytes read-only).
-- **Still to prove on a real phone:** first-stage creation and mount of all
-  six logical partitions from the real `super`; Android 17 `init` starting
-  from this `boot.img` with no `vendor_boot`/`init_boot`; actual vbmeta
-  flags, runtime SELinux policy load/AVC and `vendor_init` service rules;
-  display, touch, storage, radio, audio, cameras, fingerprint, Wi-Fi,
-  Bluetooth, calls/data and reboot stability. The vendor/ramdisk fstab
-  difference, built-in driver configuration and the static SELinux/AVB
-  checks are no longer open static questions (sections 10 and 11 of
-  `STATE.md`); their runtime behaviour is still untested.
+- **AVB/dm-verity:** `boot.img` has no AVB footer, fstabs no avb/verity
+  flags, installer never writes `vbmeta` (`STATE.md` 11.2). No raw S20
+  vbmeta dump/flags exists in repo, `originos7-s20` or HyperOS docs
+  (OriginOS pack: 9 936 bytes, "verification disabled", SHA unknown); `flags=3` is HyOS990 S20+ only, **not proven**. Read-only TWRP
+  `od -An -tx1 -j120 -N4 /dev/block/by-name/vbmeta`; PC
+  `adb exec-out 'dd if=/dev/block/by-name/vbmeta bs=1 skip=120 count=4 2>/dev/null' > vbmeta-flags.bin`
+  (4 bytes at offset 120, expected `00 00 00 03`; read-only). AVB risk excluded only if flags=3.
+- **`/data` metadata encryption:** fstabs use `metadata_encryption=aes-256-xts`
+  + inlinecrypt; kernel has `DM_DEFAULT_KEY`, `BLK_INLINE_ENCRYPTION`, FBE,
+  Exynos FMP; `mke2fs`, `e2fsdroid`, `make_f2fs`, `fsck.f2fs`, `vold`,
+  `keystore2`, keymaster 4.0, TEEGRIS, libs resolve; vendor prop forces
+  options version 2. First-boot path complete for empty/wiped `/data` + valid/wiped `/metadata`. HyOS990 confirms S20+
+  first encrypted boot. S20 runtime and `/metadata`/`/data` state unproven;
+  no zip rebuilt (`STATE.md` 12).
+- **Still to prove on a real phone:** first-stage mount of six logical
+  partitions from real `super`; Android 17 `init` from this `boot.img`
+  without `vendor_boot`/`init_boot`; actual vbmeta flags (read-only above),
+  `/data` metadata-encryption first boot and `/metadata`/`userdata` state,
+  runtime SELinux/AVC and `vendor_init` rules; display, touch, storage,
+  radio, audio, camera, fingerprint, Wi-Fi/Bluetooth, calls/data, reboot
+  stability. Static questions are settled (`STATE.md` 10-12); runtime untested.
 - **Logs on a failed test:** follow [`docs/BOOT-LOG-KIT.md`](BOOT-LOG-KIT.md)
   and `tools/device/capture-boot-logs.sh`: capture `/sys/fs/pstore` before
   rebooting, then restore stock `boot`/`dtbo` and `super`.
