@@ -2,8 +2,9 @@
 
 Written on 15 December 2026 against the first commits of
 `camzzz67/hyperos4-s20`. Updated on 16 December 2026 after checking the two
-published zips, rebuilding the installer entries and comparing the HyperOS 4
-boot path with `At30c/HyOS990`. This page says what is measured and checked,
+published zips, rebuilding the installer entries, comparing the HyperOS 4
+boot path with `At30c/HyOS990`, and publishing the rebuilt zips as
+`v2-hyperos4-china` (first) and `v2-hyperos4`. This page says what is measured and checked,
 and what does not exist yet. Nothing here says that the port boots on a phone.
 
 ## 0. Current direction (15 December 2026)
@@ -28,11 +29,14 @@ Android 11 vendor is a secondary, unproven path. See
 - Reproducible build inputs and raw images were removed on 15 December 2026
 to keep disk space free for the LineageOS-based build.
 - Releases `v1-hyperos4` (Global) and `v1-hyperos4-china` (China,
-  `OS4.0.8.0.XPCCNXM`) are published on 16 December 2026. The proprietary
-  source files are not stored in the repository.
-- The installer fixes in `assets/` and the 64-bit `awk` size checks are in
-  `main`, but the two published zips were built before those fixes. Rebuilt
-  candidates exist only in the working tree; they are not published.
+  `OS4.0.8.0.XPCCNXM`) were published on 16 December 2026 and are kept
+  unchanged as archives. The proprietary source files are not stored in the
+  repository.
+- The rebuilt zips with the installer fixes in `assets/` and the 64-bit `awk`
+  size checks are published on 16 December 2026 as `v2-hyperos4-china`
+  (China, first) and `v2-hyperos4` (Global). Their internal `FLASH-INFO.txt`
+  still says `VERSION=v1-hyperos4-china` / `VERSION=v1-hyperos4` because no
+  zip was rebuilt again; `v2-*` is the publication tag of the corrected zip.
 
 ## 2. Fixed sizes of the phone
 
@@ -72,12 +76,13 @@ From `docs/DEVICE.md` (`originos7-s20`, same phone):
 | `bash tools/audit/selftest.sh` | PASS: safe fake zip accepted; >2^31 `product` test accepted; unsafe zips refused |
 | `bash tools/audit/selftest-versions.sh` | PASS: Global and China super tables are different |
 | `bash -n` on `assets/check-super.sh`, `assets/install-logical.sh`, `assets/update-binary` | no error |
-| `bash tools/audit-zip.sh <rebuilt> --deep` (both candidates) | PASS: 36 checks, 0 blocking problem |
-| `bash tools/release/verify-zip.sh <rebuilt> --root <candidate docs>` (both) | PASS: entries, images, `FLASH-INFO.txt`, assets by size and SHA-256, announcement agree |
+| `bash tools/audit-zip.sh <v2 zip> --deep` (both) | PASS: 36 checks, 0 blocking problem |
+| `bash tools/release/verify-zip.sh <v2 zip>` (both) | PASS: entries, images, `FLASH-INFO.txt`, assets by size and SHA-256, announcement agree |
 
-The `verify-zip.sh` pass for the candidates uses a temporary copy of the docs
-carrying the candidate hashes. The published `DOWNLOAD.md`, `ZIP-CHINA.txt`
-and release pages still carry the published zip numbers and are unchanged.
+The `verify-zip.sh` pass for the v2 zips uses the published `DOWNLOAD.md`,
+`ZIP-CHINA.txt` and release pages carrying the v2 zip numbers. The verifier
+expects the internal `FLASH-INFO.txt` version to remain `v1-hyperos4-china`
+for China and `v1-hyperos4` for Global.
 
 ## 5. What is not established
 
@@ -85,9 +90,9 @@ and release pages still carry the published zip numbers and are unchanged.
   On 16 December 2026 the test phone was in TWRP with stock boot restored and
   OriginOS v9 in `super`; the previous HyperOS 4 test was interrupted before a
   HyperOS boot attempt was made.
-- The rebuilt candidate zips were not flashed on a phone. The installer path
-  on a real TWRP 3.7.1, the backup/restore round trip and the first start are
-  unproven.
+- The published v2 zips (and the earlier v1 zips) were not flashed on a
+  phone. The installer path on a real TWRP 3.7.1, the backup/restore round
+  trip and the first start are unproven.
 - Hardware and radio behaviour on `x1s` (display, touch, Wi-Fi, Bluetooth,
   calls/SMS/data, VoLTE/VoWiFi, audio, cameras, fingerprint, GPS, NFC,
   sensors, encryption and reboot stability) remains to be confirmed on a
@@ -104,38 +109,51 @@ and release pages still carry the published zip numbers and are unchanged.
 
 | Zip | `check-super.sh` refusal codes | Size bug on `product` |
 |---|---|---|
-| Global `v1-hyperos4` (published) | 10 to 15 (super checks only) | yes: 32-bit test on `3 873 439 744` |
-| China `v1-hyperos4-china` (published) | 10 to 21 (super, boot and dtbo checks) | yes: 32-bit test on `5 522 849 792` |
-| Rebuilt candidates (both) | 10 to 21, plus 40 to 49 in `install-logical.sh` | fixed: 64-bit `awk` checks |
+| Global archived `v1-hyperos4` | 10 to 15 (super checks only) | yes: 32-bit test on `3 873 439 744` |
+| China archived `v1-hyperos4-china` | 10 to 21 (super, boot and dtbo checks) | yes: 32-bit test on `5 522 849 792` |
+| Published v2 (both) | 10 to 21, plus 40 to 49 in `install-logical.sh` | fixed: 64-bit `awk` checks |
 
-Both published zips contain the old `check-super.sh` and `install-logical.sh`
+Both archived v1 zips contain the old `check-super.sh` and `install-logical.sh`
 with shell tests such as `[ "$v" -gt 0 ]`. In TWRP's 32-bit `/sbin/sh`, a
 `product` size above 2^31 becomes negative and fails:
 
-- published China: `super size check: FLASH-INFO PARTITION product is zero`
+- archived China v1: `super size check: FLASH-INFO PARTITION product is zero`
   with code 13, or `FLASH-INFO PARTITION product is zero (code 47)` in
   `install-logical.sh`;
-- published Global: same check on `product=3873439744`; the same two failure
+- archived Global v1: same check on `product=3873439744`; the same two failure
   messages and codes apply.
 
-The rebuilt candidates contain `assets/check-super.sh` with the 64-bit `awk`
+The published v2 zips contain `assets/check-super.sh` with the 64-bit `awk`
 helpers and rendered `EXPECTED` (`9370075136` China, `9382658048` Global).
 Codes 16 to 21 in `check-super.sh` are: 16 no boot partition, 17 boot size
 unreadable, 18 boot size mismatch or image too big, 19 no dtbo partition,
 20 dtbo size unreadable, 21 dtbo size mismatch or image too big.
 
-## 7. Published zips and rebuilt candidates (16 December 2026)
+## 7. Published v2 zips and archived v1 zips (16 December 2026)
 
-Published zips (unchanged, with old installer entries):
+Published v2 zips (corrected 64-bit installer scripts from `main`; images
+byte-for-byte identical to v1):
+
+| Version | File | Size (bytes) | SHA-256 | MD5 | GoFile |
+|---|---|---:|---|---|---|
+| China `v2-hyperos4-china` | `HyperOS4-S20-china.zip` | 9 424 530 667 | `6b6e457abc7ed61b6348947c1865561508439a9114ce7ff6076bb8db8a2f5e14` | `73eeb22b03db52996ee0b9bce787fc86` | <https://gofile.io/d/NYGyvabR> |
+| Global `v2-hyperos4` | `HyperOS4-S20-global.zip` | 9 437 113 435 | `1e4cbf3cc867085ba1f27a97bea85148688c596dab912c94d4d40a51318ea2a3` | `069d9ae447e1261d4521f6b3c45263d0` | <https://gofile.io/d/mIOZANBm> |
+
+> **Internal `FLASH-INFO.txt` version.** No zip was rebuilt during this
+> publication. The `VERSION=` line stays `v1-hyperos4-china` (China) and
+> `v1-hyperos4` (Global), which the verifier expects; the `v2-*` tags label
+> the publication of the corrected zips.
+
+Archived v1 zips (unchanged, old 32-bit installer entries):
 
 | Version | Size (bytes) | SHA-256 | MD5 |
 |---|---:|---|---|
 | Global `v1-hyperos4` | 9 437 111 920 | `4340add8de227fb645f3843c4cb20014dfed88cef8929a2e7b28be31a0706be7` | `bdd0963c15e17ffd1e2d6d8279bc72c3` |
 | China `v1-hyperos4-china` | 9 424 529 990 | `7bedebef3552f70aee73e877f5996d21d8f9c048dab3a0947e16e12e47795a0e` | `5f24ad243b11db7a2d5fc28c78637241` |
 
-Old entries in the published zips versus `main`:
+Old entries in the archived v1 zips versus `main`:
 
-| Entry | Global published | China published | `main` asset |
+| Entry | Global v1 | China v1 | `main` asset |
 |---|---|---|---|
 | `check-super.sh` | 10 137 bytes, SHA `f7f0f369b6265e98a2ed0b8c7829247b19bf9e716d0882dabf6d37ac55f2d62b` (no boot/dtbo) | 14 092 bytes, SHA `9df310e21b4336b0062b87af0b18be6db1b0bacc14d2f70c8bd1901a83fd6049` | 14 727 bytes, SHA `b53e4e5112ac6ef0b851c8645380ad9bda4806f4c18134d77e95463798759eaf` (template `EXPECTED_BYTES`) |
 | `install-logical.sh` | 15 809 bytes, SHA `c76ce1c2a75890abddf05e00d03a4d02447f48b31c754634b05ad85c1c8bfc77` | same as Global | 16 508 bytes, SHA `ace0728210a558297460c4a17db326ef4aa71a7d73d05dfe2aef123c75027b84` |
@@ -143,7 +161,7 @@ Old entries in the published zips versus `main`:
 | `updater-script` | 276 bytes, SHA `976460cf8cfa87e357b8ca55d69bda6735d1ec994ed5b5800b340fea106b0545` | same | same 276 bytes |
 | `FLASH-INFO.txt` | 3 791 bytes, SHA `3221e97f1effbbce73e487ce70b3126e26ce8e2791a850b29e5c8a27fe92934e`, no `BOOT_*`/`DTBO_*` fields | 4 486 bytes, SHA `003d853c6a60af958123b4751a7c56ff936c02777c3fcb407b05503f4ece473d` | root `FLASH-INFO.txt` = China 4 486 bytes |
 
-The two published zips differ in their `super.img` and `boot.img`: Global
+The two versions differ in their `super.img` and `boot.img`: Global
 `super.img` is 9 382 658 048 bytes (`2c7e72af5a5272cebc3c85b3b38c15caf86fbb947d694a79c6c5b44e057eca1e`)
 and boot `f8e23cd9e0f8e5cfe6705965f888321f604a25539197a8b40c6fc4163396ba56`;
 China `super.img` is 9 370 075 136 bytes
@@ -151,33 +169,27 @@ China `super.img` is 9 370 075 136 bytes
 and boot `bdb049403d7acb0749538bf5591b79294b30ad01f07c038856877c24523e00cd`.
 `dtbo.img` is the same in both (`a3c084c0d544939c6df306ea33d484498dcdc480bce5539df9b05192bfb6a2bf`).
 
-Rebuilt candidates (images byte-for-byte equal to the published images,
-installer entries from current `main`; not published):
+Published v2 installer entries:
 
-| Version | Size (bytes) | SHA-256 | MD5 |
-|---|---:|---|---|
-| China candidate | 9 424 530 667 | `6b6e457abc7ed61b6348947c1865561508439a9114ce7ff6076bb8db8a2f5e14` | `73eeb22b03db52996ee0b9bce787fc86` |
-| Global candidate | 9 437 113 435 | `1e4cbf3cc867085ba1f27a97bea85148688c596dab912c94d4d40a51318ea2a3` | `069d9ae447e1261d4521f6b3c45263d0` |
-
-Candidate installer entries:
-
-| Entry | China candidate | Global candidate |
+| Entry | China v2 | Global v2 |
 |---|---|---|
 | `check-super.sh` | 14 723 bytes, SHA `9724d0b51cc8a88efd71a76d48aae9ab623ac4651803c6cbeeb1b9c74cac598f`, `EXPECTED=9370075136` | 14 723 bytes, SHA `a9784330acb0a4ebbd305b67acb89d8044ece9c58c3956f479e5ad6e89eb75f1`, `EXPECTED=9382658048` |
 | `install-logical.sh` | 16 508 bytes, SHA `ace0728210a558297460c4a17db326ef4aa71a7d73d05dfe2aef123c75027b84` | 16 508 bytes, SHA `ace0728210a558297460c4a17db326ef4aa71a7d73d05dfe2aef123c75027b84` |
 | `update-binary` | 7 286 bytes, SHA `4595cd285843885adbf4a2d518292a2736e77a49ff25e3184bf16d49651dc039` | 7 286 bytes, SHA `4595cd285843885adbf4a2d518292a2736e77a49ff25e3184bf16d49651dc039` |
 | `updater-script` | 276 bytes, SHA `976460cf8cfa87e357b8ca55d69bda6735d1ec994ed5b5800b340fea106b0545` | 276 bytes, SHA `976460cf8cfa87e357b8ca55d69bda6735d1ec994ed5b5800b340fea106b0545` |
-| `FLASH-INFO.txt` | 4 486 bytes, SHA `003d853c6a60af958123b4751a7c56ff936c02777c3fcb407b05503f4ece473d` (unchanged) | 4 369 bytes, SHA `745bbca8c141c48c234069f5f0cebd47ac7f1e10a1a7a3d14e9b1688f9d9873e` (adds boot/dtbo fields, codes 16–21 text, `super partition capacity` wording) |
+| `FLASH-INFO.txt` | 4 486 bytes, SHA `003d853c6a60af958123b4751a7c56ff936c02777c3fcb407b05503f4ece473d` (`VERSION=v1-hyperos4-china`) | 4 369 bytes, SHA `745bbca8c141c48c234069f5f0cebd47ac7f1e10a1a7a3d14e9b1688f9d9873e` (`VERSION=v1-hyperos4`; adds boot/dtbo fields, codes 16–21 text, `super partition capacity` wording) |
 
 The repository has no tracked script that assembles a full zip from the
-images and `assets/`; the published zips were assembled manually. For these
-candidates, only the text entries were replaced: `super.img`, `boot.img`,
-`dtbo.img` and `images.sha256` were copied byte for byte from the published
-zips, and the images' SHA-256 were rechecked after copying. `verify-zip.sh`
-confirms that `install-logical.sh`, `update-binary`, `updater-script` and the
-rendered `check-super.sh` equal the repository assets. Any future build must
-use `assets/` and render `EXPECTED` in `check-super.sh`, then pass
-`audit-zip.sh --deep` and `verify-zip.sh`.
+images and `assets/`; the zips were assembled manually. For the v2 zips, only
+the text entries were replaced: `super.img`, `boot.img`, `dtbo.img` and
+`images.sha256` were copied byte for byte from the v1 zips, and the images'
+SHA-256 were rechecked after copying. `verify-zip.sh` confirms that
+`install-logical.sh`, `update-binary`, `updater-script` and the rendered
+`check-super.sh` equal the repository assets. `update-binary` has no `OUTFD`,
+`ui_print` or `>&35`; `check-super.sh` validates the real `boot`/`dtbo` and
+64-bit sizes before writing (codes 16–21). Any future build must use `assets/`
+and render `EXPECTED` in `check-super.sh`, then pass `audit-zip.sh --deep` and
+`verify-zip.sh`.
 
 ## 8. `update-binary` and TWRP `OUTFD` (16 December 2026)
 

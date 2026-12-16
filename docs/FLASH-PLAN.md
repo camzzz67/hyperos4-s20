@@ -1,4 +1,4 @@
-# Flash plan for Galaxy S20 `x1s` — HyperOS 4 `v1-hyperos4` / `v1-hyperos4-china`
+# Flash plan for Galaxy S20 `x1s` — HyperOS 4 v2 (`v2-hyperos4-china` / `v2-hyperos4`)
 
 One page to follow in order with the S20 in TWRP. Target: Galaxy S20
 `SM-G981B`, device `x1s`. The package also accepts `SM-G980F`.
@@ -12,38 +12,46 @@ boot attempt.
 
 ## 0. Which zip to use
 
-The two **published** zips contain the old installer with a 32-bit shell test
-on `product`. Their `check-super.sh` and `install-logical.sh` refuse a normal
-`product` partition above 2 GiB (code 13 / code 47). Two **rebuilt
-candidates** contain the corrected scripts from `main`; they are not
-published releases and were not flashed on a phone.
+The rebuilt zips are **published** as the v2 releases: China
+`v2-hyperos4-china` (recommended base) and Global `v2-hyperos4`. They contain
+the corrected 64-bit scripts from `main`; no zip was rebuilt again for these
+tags. Their internal `FLASH-INFO.txt` still says `VERSION=v1-hyperos4-china`
+(China) and `VERSION=v1-hyperos4` (Global); the verifier expects that. The
+older v1 zips are archived unchanged and still have the old 32-bit shell test
+on `product` (code 13 / code 47).
 
-| Package | File name | Size (bytes) | SHA-256 | MD5 |
-|---|---|---:|---|---|
-| Published China `v1-hyperos4-china` (old scripts) | `HyperOS4-S20.zip` | 9 424 529 990 | `7bedebef3552f70aee73e877f5996d21d8f9c048dab3a0947e16e12e47795a0e` | `5f24ad243b11db7a2d5fc28c78637241` |
-| Published Global `v1-hyperos4` (old scripts) | `HyperOS4-S20.zip` | 9 437 111 920 | `4340add8de227fb645f3843c4cb20014dfed88cef8929a2e7b28be31a0706be7` | `bdd0963c15e17ffd1e2d6d8279bc72c3` |
-| Rebuilt China candidate (fixed scripts) | `HyperOS4-S20-china.zip` | 9 424 530 667 | `6b6e457abc7ed61b6348947c1865561508439a9114ce7ff6076bb8db8a2f5e14` | `73eeb22b03db52996ee0b9bce787fc86` |
-| Rebuilt Global candidate (fixed scripts) | `HyperOS4-S20-global.zip` | 9 437 113 435 | `1e4cbf3cc867085ba1f27a97bea85148688c596dab912c94d4d40a51318ea2a3` | `069d9ae447e1261d4521f6b3c45263d0` |
+| Package | File name | Size (bytes) | SHA-256 | MD5 | GoFile |
+|---|---|---:|---|---|---|
+| Published China `v2-hyperos4-china` (fixed scripts, recommended) | `HyperOS4-S20-china.zip` | 9 424 530 667 | `6b6e457abc7ed61b6348947c1865561508439a9114ce7ff6076bb8db8a2f5e14` | `73eeb22b03db52996ee0b9bce787fc86` | <https://gofile.io/d/NYGyvabR> |
+| Published Global `v2-hyperos4` (fixed scripts) | `HyperOS4-S20-global.zip` | 9 437 113 435 | `1e4cbf3cc867085ba1f27a97bea85148688c596dab912c94d4d40a51318ea2a3` | `069d9ae447e1261d4521f6b3c45263d0` | <https://gofile.io/d/mIOZANBm> |
+| Archived China `v1-hyperos4-china` (old scripts) | `HyperOS4-S20.zip` | 9 424 529 990 | `7bedebef3552f70aee73e877f5996d21d8f9c048dab3a0947e16e12e47795a0e` | `5f24ad243b11db7a2d5fc28c78637241` | <https://gofile.io/d/JBdFtiqH> |
+| Archived Global `v1-hyperos4` (old scripts) | `HyperOS4-S20.zip` | 9 437 111 920 | `4340add8de227fb645f3843c4cb20014dfed88cef8929a2e7b28be31a0706be7` | `bdd0963c15e17ffd1e2d6d8279bc72c3` | <https://gofile.io/d/TjKWW67I> |
 
-For the next phone test use one of the **rebuilt candidates**, never a mix of
-old and new scripts. The candidates keep the published images byte for byte:
+For the next phone test use one of the **published v2 zips**, never a mix of
+old and new scripts and never an archived v1 zip. The v2 zips keep the
+published images byte for byte:
 China `super.img` SHA-256 `fab7b6cacbca8dd4a91913d77c116e2dc96842280f51f969353da59577f21df2`,
 Global `super.img` SHA-256 `2c7e72af5a5272cebc3c85b3b38c15caf86fbb947d694a79c6c5b44e057eca1e`,
 China `boot.img` SHA-256 `bdb049403d7acb0749538bf5591b79294b30ad01f07c038856877c24523e00cd`,
 Global `boot.img` SHA-256 `f8e23cd9e0f8e5cfe6705965f888321f604a25539197a8b40c6fc4163396ba56`,
 common `dtbo.img` SHA-256 `a3c084c0d544939c6df306ea33d484498dcdc480bce5539df9b05192bfb6a2bf`.
-Both candidates pass `tools/audit-zip.sh --deep` (36 checks, 0 blocking) and
-`tools/release/verify-zip.sh` against their candidate announcement.
+Both v2 zips pass `tools/audit-zip.sh --deep` (36 checks, 0 blocking) and
+`tools/release/verify-zip.sh` against the published docs.
 
-Candidate installer hashes:
+v2 installer hashes:
 
-| Entry | China candidate | Global candidate |
+| Entry | China v2 | Global v2 |
 |---|---|---|
 | `check-super.sh` | 14 723 bytes, SHA-256 `9724d0b51cc8a88efd71a76d48aae9ab623ac4651803c6cbeeb1b9c74cac598f` | 14 723 bytes, SHA-256 `a9784330acb0a4ebbd305b67acb89d8044ece9c58c3956f479e5ad6e89eb75f1` |
 | `install-logical.sh` | 16 508 bytes, `ace0728210a558297460c4a17db326ef4aa71a7d73d05dfe2aef123c75027b84` | same |
 | `update-binary` | 7 286 bytes, `4595cd285843885adbf4a2d518292a2736e77a49ff25e3184bf16d49651dc039` | same |
 | `updater-script` | 276 bytes, `976460cf8cfa87e357b8ca55d69bda6735d1ec994ed5b5800b340fea106b0545` | same |
-| `FLASH-INFO.txt` | 4 486 bytes, `003d853c6a60af958123b4751a7c56ff936c02777c3fcb407b05503f4ece473d` | 4 369 bytes, `745bbca8c141c48c234069f5f0cebd47ac7f1e10a1a7a3d14e9b1688f9d9873e` |
+| `FLASH-INFO.txt` | 4 486 bytes, `003d853c6a60af958123b4751a7c56ff936c02777c3fcb407b05503f4ece473d`, `VERSION=v1-hyperos4-china` | 4 369 bytes, `745bbca8c141c48c234069f5f0cebd47ac7f1e10a1a7a3d14e9b1688f9d9873e`, `VERSION=v1-hyperos4` |
+
+`update-binary` is the shell installer without `OUTFD`, `ui_print` or `>&35`;
+`check-super.sh` uses 64-bit `awk` and checks the real `boot`/`dtbo` partitions
+and image sizes before any write (codes 16–21); `install-logical.sh` uses
+equivalent 64-bit checks and codes 40–49.
 
 ## 1. Before you start
 
@@ -71,8 +79,8 @@ On the phone (TWRP is already installed and boots):
   df -h /sdcard
   ```
 
-  The Global candidate is `9 437 113 435` bytes (about 8.8 GiB); the China
-  candidate is `9 424 530 667` bytes. Keep at least that much free, plus room
+  The Global v2 zip is `9 437 113 435` bytes (about 8.8 GiB); the China
+  v2 zip is `9 424 530 667` bytes. Keep at least that much free, plus room
   for the installer backup (about 67 MiB) and logs. If you keep the zip on a
   microSD card, check that mount too:
 
@@ -91,7 +99,7 @@ On the phone (TWRP is already installed and boots):
   ```
 
   `adb devices` must show the phone with state `device`; an empty list means
-  ADB is not connected. Choose the China or Global candidate and check the
+  ADB is not connected.   Choose the China or Global v2 zip and check the
   local zip before pushing it:
 
   ```sh
@@ -102,13 +110,13 @@ On the phone (TWRP is already installed and boots):
 
   Expected SHA-256:
 
-  - China candidate: `6b6e457abc7ed61b6348947c1865561508439a9114ce7ff6076bb8db8a2f5e14`
-  - Global candidate: `1e4cbf3cc867085ba1f27a97bea85148688c596dab912c94d4d40a51318ea2a3`
+  - China v2 zip: `6b6e457abc7ed61b6348947c1865561508439a9114ce7ff6076bb8db8a2f5e14`
+  - Global v2 zip: `1e4cbf3cc867085ba1f27a97bea85148688c596dab912c94d4d40a51318ea2a3`
 
-  Do not use the published old-script hashes
+  Do not use the archived v1 old-script hashes
   (`7bedebef3552f70aee73e877f5996d21d8f9c048dab3a0947e16e12e47795a0e` and
   `4340add8de227fb645f3843c4cb20014dfed88cef8929a2e7b28be31a0706be7`) for
-  the rebuilt candidates. If a hash differs, stop.
+  the v2 zips. If a hash differs, stop.
 
 Also keep the matching stock Samsung firmware for SM-G981B (or SM-G980F) and
 Odin on the PC as the full return path.
@@ -118,7 +126,7 @@ Odin on the PC as the full return path.
 Use a microSD card when possible: **Format Data** erases `/sdcard`, but not
 `/external_sd`. TWRP mounts it at `/external_sd` on the reference build.
 
-From the PC, push the chosen candidate to the microSD card:
+From the PC, push the chosen v2 zip to the microSD card:
 
 ```sh
 adb push HyperOS4-S20-china.zip /external_sd/HyperOS4-S20-china.zip
@@ -153,7 +161,7 @@ adb push HyperOS4-S20-china.zip /sdcard/HyperOS4-S20-china.zip
 sha256sum /sdcard/HyperOS4-S20-china.zip
 ```
 
-Use the same name for the Global candidate if you chose it. The expected hash
+Use the same name for the Global v2 zip if you chose it. The expected hash
 is the same for the same file. With internal storage, Format Data erases the
 zip; push it again after Format Data, or keep a copy on the PC.
 
@@ -173,8 +181,8 @@ Follow this order:
 2. If the zip was on `/sdcard`, push it again from the PC and re-check the
    SHA-256 with the commands in section 2. If it is on `/external_sd`, it
    stays there.
-3. **Flash the candidate zip manually:** **Install**, select the candidate you
-   chose, and confirm. Do not interrupt it.
+3. **Flash the v2 zip manually:** **Install**, select the v2 zip you chose,
+   and confirm. Do not interrupt it.
 
    The zip then does these steps by itself, in order:
 
@@ -307,7 +315,7 @@ refusal happens before the first partition write. The code is written to
 | 10 | `super` partition smaller than `super.img` (`check-super.sh`) | Nothing written; do not retry on this phone |
 | 11 | No `/dev/block/by-name/super` (`check-super.sh`) | Nothing written; phone/recovery mismatch |
 | 12 | `super` size unreadable (`check-super.sh`) | Nothing written; check TWRP and retry |
-| 13 | `FLASH-INFO.txt` absent, invalid, unsupported `FORMAT`/`VERSION`, or missing boot/dtbo fields (`check-super.sh`). On **both published zips**, code `13` can also be the old 32-bit shell comparison on `product`: China `product=5522849792`, Global `product=3873439744`; the script prints `super size check: FLASH-INFO PARTITION product is zero`. See section 6.1. | Nothing written; use the rebuilt candidate and verify its SHA-256. For the published-zip overflow refusal, see section 6.1. |
+| 13 | `FLASH-INFO.txt` absent, invalid, unsupported `FORMAT`/`VERSION`, or missing boot/dtbo fields (`check-super.sh`). On the archived **v1** zips, code `13` can also be the old 32-bit shell comparison on `product`: China `product=5522849792`, Global `product=3873439744`; the script prints `super size check: FLASH-INFO PARTITION product is zero`. See section 6.1. | Nothing written; use the published v2 zip and verify its SHA-256. For the archived-v1 overflow refusal, see section 6.1. |
 | 14 | `FLASH-INFO.txt` sizes differ from partition/zip/expected size, or exceed `GROUP_MAX` (`check-super.sh`) | Nothing written; verify the zip SHA-256 |
 | 15 | liblp table missing or differs from `FLASH-INFO.txt` (`check-super.sh`) | Nothing written; verify the zip SHA-256 |
 | 16 | No `/dev/block/by-name/boot` (`check-super.sh`) | Nothing written; phone/recovery mismatch |
@@ -327,22 +335,22 @@ refusal happens before the first partition write. The code is written to
 | 44 | `super`, `boot` or `dtbo` image bigger than its partition | Nothing written; do not retry on this phone |
 | 45 | Writing `super.img` failed | Do not boot; restore `super` (section 5) |
 | 46 | `super.img` source SHA-256 mismatch (nothing written) or readback mismatch (do not boot) | Source: verify zip. Readback: restore `super` (section 5) |
-| 47–49 | `FLASH-INFO.txt`/liblp table invalid or differs in `install-logical.sh`. On **both published zips**, code `47` can also be the same 32-bit overflow: `FLASH-INFO PARTITION product is zero (code 47)`; see section 6.1. | Nothing written; use the rebuilt candidate and verify its SHA-256. For the published-zip overflow refusal, see section 6.1. |
+| 47–49 | `FLASH-INFO.txt`/liblp table invalid or differs in `install-logical.sh`. On the archived **v1** zips, code `47` can also be the same 32-bit overflow: `FLASH-INFO PARTITION product is zero (code 47)`; see section 6.1. | Nothing written; use the published v2 zip and verify its SHA-256. For the archived-v1 overflow refusal, see section 6.1. |
 
 Logs to read for any refusal: `/tmp/hyperos4-update-binary.log` and
 `/tmp/hyperos4-install-logical.log`. Full details and recovery paths:
 [`docs/INSTALL.md`](INSTALL.md) and
 [`docs/BOOT-DIAGNOSTIC.md`](BOOT-DIAGNOSTIC.md).
 
-### 6.1 Published zips and sizes above 2 GiB (codes 13 and 47)
+### 6.1 Archived v1 zips and sizes above 2 GiB (codes 13 and 47)
 
-Both published releases were built before the 32-bit overflow fix. Their
+The archived v1 zips were built before the 32-bit overflow fix. Their old
 `check-super.sh` and `install-logical.sh` compare byte sizes with shell tests
 such as `[ "$v" -gt 0 ]`. TWRP's `/sbin/sh` uses 32-bit signed arithmetic, so
 `product` becomes negative:
 
-- China published: `product=5522849792` (5.14 GiB);
-- Global published: `product=3873439744` (3.61 GiB).
+- China v1: `product=5522849792` (5.14 GiB);
+- Global v1: `product=3873439744` (3.61 GiB).
 
 Both are above 2^31. The test fails before any write with:
 
@@ -351,34 +359,31 @@ super size check: FLASH-INFO PARTITION product is zero
 ```
 
 followed by `E1002: check-super.sh refused the install (code 13)` and exit
-code 13. The old `install-logical.sh` in both published zips has the same bug
-and would refuse with code 47 and the message:
+code 13. The old `install-logical.sh` in both v1 zips has the same bug and
+would refuse with code 47 and the message:
 
 ```text
 FLASH-INFO PARTITION product is zero (code 47)
 ```
 
-The corrected scripts in `main` and in the rebuilt candidates compare byte
-sizes with 64-bit `awk`. Published zips are unchanged: China `9424529990`
+The published v2 zips (`v2-hyperos4-china` and `v2-hyperos4`) contain the
+corrected scripts with 64-bit `awk` comparisons and the complete
+`FLASH-INFO.txt`. The archived v1 zips are unchanged: China `9424529990`
 bytes, SHA-256 `7bedebef…`, MD5 `5f24ad24…`; Global `9437111920` bytes,
-SHA-256 `4340add8…`, MD5 `bdd0963c…`. Do not edit a published zip or its
-`images.sha256`; the release pages, tags and assets still describe the
-published zips, and the rebuilt candidates are not releases.
+SHA-256 `4340add8…`, MD5 `bdd0963c…`. Do not edit an archived zip or its
+`images.sha256`; use the v2 releases instead.
 
-- **Use the rebuilt candidate:** China `HyperOS4-S20-china.zip` (9 424 530 667
-  bytes, SHA-256 `6b6e457a…`) or Global `HyperOS4-S20-global.zip`
-  (9 437 113 435 bytes, SHA-256 `1e4cbf3c…`), with the correct FLASH-INFO
-  inside each zip. Both pass the repository audit and verifier.
-- **Fallback for the published China zip only, without rebuilding:** the
-  earlier manual TWRP workaround still works, but is not a release. On the
-  PC, render `assets/check-super.sh` with `EXPECTED=9370075136`, push it and
-  `assets/install-logical.sh` to `/tmp`, `chmod 0755`, then in TWRP Terminal
-  set `ZIPFILE` to the China zip and run `sh /tmp/check-super.sh` and
-  `sh /tmp/install-logical.sh` by hand. Do not use this fallback on the
-  published Global zip: its `FLASH-INFO.txt` lacks the boot/dtbo fields.
-  Writing `boot` and `dtbo` afterwards must use the zip's verified entries
-  and verify each readback hash as previously documented. Prefer the rebuilt
-  candidate.
+- **Use the published v2 zips:** China `HyperOS4-S20-china.zip` (9 424 530 667
+  bytes, SHA-256 `6b6e457a…`, <https://gofile.io/d/NYGyvabR>) or Global
+  `HyperOS4-S20-global.zip` (9 437 113 435 bytes, SHA-256 `1e4cbf3c…`,
+  <https://gofile.io/d/mIOZANBm>), with the correct `FLASH-INFO.txt` inside
+  each zip. Both pass the repository audit and verifier. Their internal
+  `VERSION=` remains `v1-hyperos4-china` / `v1-hyperos4` because no zip was
+  rebuilt again.
+- **Historical workaround for the archived v1 China zip only:** the earlier
+  manual TWRP workaround is not a release and is not needed with v2. Do not
+  use it on the archived Global v1 zip: its `FLASH-INFO.txt` lacks the
+  boot/dtbo fields. Prefer the published v2 zip.
 
 ## 7. Static boot check before the first start (16 December 2026)
 
