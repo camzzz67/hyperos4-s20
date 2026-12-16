@@ -19,9 +19,9 @@ Installer scripts of the TWRP zip are in `assets/`:
 
 | File | Role |
 |---|---|
-| `assets/update-binary` | Shell installer run by TWRP: model check, backup of `boot` and `dtbo`, size check, `super` write and read-back, `boot` and `dtbo` write and read-back. |
-| `assets/install-logical.sh` | Writes the whole `super.img` in one pass (or, as a fallback, the five images into the existing table). |
-| `assets/check-super.sh` | Compares the real size of the `super` partition with the size of `super.img` before any write. |
+| `assets/update-binary` | Shell installer run by TWRP: model check, pre-write `boot`/`dtbo` entry/bound/fingerprint/source-SHA checks, runs `check-super.sh` (propagates codes 10–15) and `install-logical.sh`, writes `boot`/`dtbo` and reads them back. |
+| `assets/install-logical.sh` | Validates `FLASH-INFO.txt`, real `super` partition, liblp table and source SHA-256 before any write; backs up `boot`/`dtbo` once to `/sdcard/HyperOS4-backup` (fallback `/tmp/HyperOS4-backup` only when `/sdcard` is not mounted); writes the whole `super.img` in one pass and reads it back (or, as a fallback, the six images into the existing table). |
+| `assets/check-super.sh` | Reads `FLASH-INFO.txt` and compares its format/version/sizes with the real `super` partition, the zip entry and the real liblp table (group, six partition names and sizes) before any write; distinct codes 10–15. |
 | `assets/updater-script` | Stub required by recoveries; TWRP runs the shell `update-binary`. |
 
 Publication tools (new for this repository):
