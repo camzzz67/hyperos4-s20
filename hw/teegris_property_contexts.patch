@@ -1,0 +1,10 @@
+--- a/vendor/etc/selinux/vendor_property_contexts
++++ b/vendor/etc/selinux/vendor_property_contexts
+@@ -42,6 +42,7 @@
+ vendor.secureos.               u:object_r:vendor_secureos_prop:s0
+ vendor.tzdaemon                u:object_r:vendor_tzdaemon_prop:s0
+ vendor.tzts_daemon             u:object_r:vendor_tztsdaemon_prop:s0
++vendor.TEEGRIS.loaded          u:object_r:vendor_default_prop:s0
+ #line 1 "out/soong/.intermediates/system/sepolicy/contexts/vendor_property_contexts/android_common/x1s/newline"
+ 
+ #line 1 "device/samsung/universal9830-common/sepolicy/vendor/property_contexts"

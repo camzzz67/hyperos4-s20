@@ -1,0 +1,14 @@
+--- a/system_ext/etc/selinux/system_ext_file_contexts
++++ b/system_ext/etc/selinux/system_ext_file_contexts
+@@ -103,6 +103,11 @@
+ /mi_ext/root/bin/remount                        u:object_r:remount_exec:s0
+ /mi_ext/product/lib(64)?(/.*)?                  u:object_r:system_lib_file:s0
+ /mi_ext/vendor/etc/cust_features(/.*)?          u:object_r:vendor_configs_file:s0
++/mnt/vendor/mi_ext(/.*)?                        u:object_r:system_file:s0
++/mnt/vendor/mi_ext/root/xbin/su                 u:object_r:su_exec:s0
++/mnt/vendor/mi_ext/root/bin/remount             u:object_r:remount_exec:s0
++/mnt/vendor/mi_ext/product/lib(64)?(/.*)?       u:object_r:system_lib_file:s0
++/mnt/vendor/mi_ext/vendor/etc/cust_features(/.*)? u:object_r:vendor_configs_file:s0
+ /mi_product(/.*)?                               u:object_r:system_file:s0
+ /mi_product/product/lib(64)?(/.*)?              u:object_r:system_lib_file:s0
+ /opconfig(/.*)?         u:object_r:system_file:s0

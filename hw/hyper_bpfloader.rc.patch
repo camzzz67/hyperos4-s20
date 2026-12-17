@@ -1,0 +1,12 @@
+--- a/system_ext/etc/init/hyper_bpfloader.rc
++++ b/system_ext/etc/init/hyper_bpfloader.rc
+@@ -88,7 +88,8 @@
+     #    'invalid bpf_context access', etc.
+     #
+     seclabel u:r:bpfloader:s0
+-    reboot_on_failure reboot,hyper-bpfloader-failed
++    # Removed for the next build: hyper_bpfloader is secondary; do not bootloop on loader failure.
++    # reboot_on_failure reboot,hyper-bpfloader-failed
+ 
+ # The service launched in the system ready is used to detect BPF Prog
+ # and provide the ability for dynamic loading
