@@ -1,0 +1,70 @@
+--- a/reports/VERDICT-FIRST-BOOT.md
++++ b/reports/VERDICT-FIRST-BOOT.md
+@@ -1,10 +1,11 @@
+ # First-boot GO/NO-GO verdict — Galaxy S20 `x1s`, HyperOS 4 China v2
+ 
+ Date: 16 December 2026; section 9.1 corrected 17 December 2026 after a
+-disassembly re-check of the published APEX; section 10 added 17 December 2026
+-after the static piece-5 review. Scope: GoFile recheck, static
+-slot-suffix/first-stage proof, ordered failure list, Android 17
+-BPF/cgroup/triage checks and the remaining first-boot stages (sections 7-10).
++disassembly re-check of the published APEX; sections 10 and 11 added
++17 December 2026 after the static piece-5 review and the v2 `keystore2`
++ordering check. Scope: GoFile recheck, static slot-suffix/first-stage proof,
++ordered failure list, Android 17 BPF/cgroup/triage checks, remaining
++first-boot stages and the closed `keystore2`/`early_hal` risk (sections 7-11).
+ No phone was touched, no flash was done and no image or zip was rebuilt for
+ this review. This page is not a guarantee.
+ 
+@@ -32,11 +33,15 @@
+ zip after the vbmeta check passes and the section 5 conditions are met. This
+ is not a measurement: runtime first-stage mount, SELinux, encryption, framework
+ and hardware remain unproven on an S20. The static piece-5 review (section 10)
+-found no additional proven hard blocker, so the estimate is unchanged; the
+-`keystore2`/`early_hal` ordering is the top open risk. The earlier 0 % figure
+-was wrong because it assumed an active pre-zygote netbpfload gate that is
+-already patched in the published APEX. Reaching kernel logs may be possible
+-with a diagnostic build, not as a boot goal.
++found no additional proven hard blocker, and the `keystore2`/`early_hal`
++ordering risk is **closed/refuted** on the v2 files (section 11): `keystore2`
++does start before `/data` is mounted, by deterministic design, but it does
++not open or touch `/data/misc/keystore` at startup, so this is not a harmful
++race. The estimate stays **about 25-35 %** as a conservative value, with the
++remaining runtime unknowns; the vbmeta check remains the first gate. The
++earlier 0 % figure was wrong because it assumed an active pre-zygote
++netbpfload gate that is already patched in the published APEX. Reaching kernel
++logs may be possible with a diagnostic build, not as a boot goal.
+ 
+ ## 2. GoFile streaming recheck
+ 
+@@ -105,20 +110,22 @@
+ 3. Android 17 `init` from this `boot.img` alone (no `vendor_boot`/`init_boot`),
+    then second-stage init and SELinux load.
+ 4. Runtime SELinux/AVC, `vendor_init` service rules and VINTF/service startup
+-   (keymaster HIDL 4.0/TEEGRIS/keystore2 service ordering is only proven by
+-   the S20+ HyOS990 field report).
+-5. `/data` first-boot metadata encryption: key generation via keystore2 and
+-   keymaster, `dm-default-key` mapper `userdata`, format/fsck and mount.
++   (keymaster HIDL 4.0/TEEGRIS/keystore2 runtime registration remains a phone
++   test; the static `keystore2` early-start ordering is now proven safe and
++   intentional in section 11).
++5. `/data` first-boot encryption: runtime keymaster/TEEGRIS/keystore2 service
++   operation, raw metadata key, `dm-default-key` mapper `userdata`, format/fsck
++   and mount.
+ 6. Hardware and radio: display, touch, storage, USB, audio, cameras,
+    fingerprint, Wi-Fi/Bluetooth, NFC, sensors, calls/data, VoLTE/VoWiFi,
+    reboot stability; TWRP backup/restore round trip.
+-7. **Piece-5 open risks (section 10):** `keystore2` (`class early_hal`) starts
+-   before vendor `mount_all --late` because `init.rc` is parsed before
+-   `/vendor/etc/init/init.exynos990.rc`; `mi_ext` is mounted at
++7. **Open risks after piece 5 / section 11:** `mi_ext` is mounted at
+    `/mnt/vendor/mi_ext` while its contexts use `/mi_ext/...`; `ro.vndk.version`
+    is absent from build.prop; `android.hardware.light` is absent from the
+    vendor VINTF manifest; vendor `hyper_bpfloader` kprobe/BTF behavior is
+-   untested. None is proven to block statically.
++   untested; vendor VINTF/HAL runtime startup remains unverified. The former
++   `keystore2`/`early_hal` ordering risk is closed/refuted (section 11). None
++   of the remaining items is proven to block statically.
+ 
+ ## 5. Conditions on the phone before trying
+ 
