@@ -1,0 +1,25 @@
+name: apply-doc-updates
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patches and commit
+        run: |
+          set -e
+          git config user.name "Freebuff"
+          git config user.email "noreply@codebuff.com"
+          for p in .doc-patches/*.patch; do
+            echo "Applying $p"
+            git apply "$p"
+          done
+          echo "STATE $(git hash-object docs/STATE.md)"
+          echo "VERDICT $(git hash-object reports/VERDICT-FIRST-BOOT.md)"
+          git add docs/STATE.md reports/VERDICT-FIRST-BOOT.md
+          git rm -r .doc-patches .github/workflows/apply-doc-updates.yml
+          git commit -m "Update first-boot verdict and state after closing keystore2 ordering risk"
+          git push
