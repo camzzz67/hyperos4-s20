@@ -1,0 +1,40 @@
+--- a/docs/STATE.md
++++ b/docs/STATE.md
+@@ -4,7 +4,8 @@
+ `camzzz67/hyperos4-s20`; updated 17 December 2026 (section 14 corrected:
+ the published v2 Tethering APEX already has the Linux 4.19 BPF patches; no
+ new zip, release or GoFile upload was made; section 15 added after the static
+-piece-5 review of the remaining first-boot stages). It was updated on 16 December
++piece-5 review of the remaining first-boot stages; section 16 closes the
++`keystore2`/`early_hal` ordering risk on the v2 files). It was updated on 16 December
+ 2026 after publishing `v2-hyperos4-china`/`v2-hyperos4` and adding the static
+ fstab/driver, SELinux/AVB, `/data` metadata-encryption, slot-suffix/first-stage
+ proofs and the Android 17 BPF/triage checks (sections 10-14). Earlier
+@@ -84,7 +85,8 @@
+ | GoFile China streaming recheck (16 Dec 2026) | PASS (Range, no disk): 9 424 530 667 bytes, SHA-256 `6b6e457a…2f5e14`, central dir/small CRC match v2 zip/repo; `reports/VERDICT-FIRST-BOOT.md` |
+ | Tethering APEX gate re-check (17 Dec 2026) | PASS statically: v2 `system` extent SHA-256 `522ba33b…ff2a7` matches the rebuilt China system image (`66f4e0e4…c5ea1` payload); APEX 39 432 845 B SHA `ac1b2727…08a3dc`; `netbpfload` 0xc0a4/0xc0d8/0xc100 branches skip dead exit-6/7 blocks; `libnetd_updatable.so`, `netd.o` and `service-connectivity.jar` also patched; APEX v2+v3 and AVB signatures verify; no new build or release; `reports/VERDICT-FIRST-BOOT.md` section 9.1 |
+ | Slot suffix and first stage from `boot.img` (section 13) | PASS statically: no slot prop in boot cmdline/DTB/ramdisk/kernel cmdline; `super` names unsuffixed, attrs 0x1 only, no SLOT_SUFFIXED; fstab has no `slotselect`; static first-stage init+fstab in boot ramdisk; no `vendor_boot`/`init_boot`/GKI module; no rebuild |
+-| Static piece-5 review (17 Dec 2026) | PASS statically, no proven hard blocker: `super` raw/liblp 10.0 six extents match ramdisk fstab; EROFS `feature_incompat=0`; SELinux v30 critical domains/services and `bpfloader` read rules present; `/data` keymaster/TEEGRIS/keystore2 components present; VNDK v34 APEX + critical HALs present; vendor `hyper_bpfloader` secondary risk. Open: `keystore2` early_hal ordering vs vendor `mount_all --late`, `mi_ext` path labels, absent `ro.vndk.version`, absent `light` HAL, `hyper_bpfloader` kprobe/BTF; `reports/VERDICT-FIRST-BOOT.md` section 10, `docs/VBMETA-CHECK.md` |
++| Static piece-5 review (17 Dec 2026) | PASS statically, no proven hard blocker: `super` raw/liblp 10.0 six extents match ramdisk fstab; EROFS `feature_incompat=0`; SELinux v30 critical domains/services and `bpfloader` read rules present; `/data` keymaster/TEEGRIS/keystore2 components present; VNDK v34 APEX + critical HALs present; vendor `hyper_bpfloader` secondary risk. Open: `mi_ext` path labels, absent `ro.vndk.version`, absent `light` HAL, `hyper_bpfloader` kprobe/BTF; the former `keystore2` early_hal ordering risk is closed in section 16; `reports/VERDICT-FIRST-BOOT.md` section 10, `docs/VBMETA-CHECK.md` |
++| `keystore2`/`early_hal` ordering check (17 Dec 2026) | PASS / risk closed statically on China v2 files: real `keystore2` (SHA `a8ef12ee…02e65`) has no `chdir`; A17 source sets `DB_PATH` only and opens `thread_local! DB` lazily at first `DB.with`; `early_boot_ended` (`maintenance.rs:232-243`) runs via `vdc keymaster earlyBootEnded` at `init.rc:999` after `mkdir /data/misc/keystore` at line 985; vold uses `Domain::BLOB`/`kRaw` and no DB; `class_start early_hal` (`init.rc:886`) before vendor `mount_all --late` (`init.exynos990.rc:1523`) is deterministic and required (first-boot vold `deleteAllKeys` waits on keystore2 maintenance); no fix, no system/vendor change needed; `reports/VERDICT-FIRST-BOOT.md` section 11 |
+ 
+ The `verify-zip.sh` pass uses the published `DOWNLOAD.md`, `ZIP-CHINA.txt` and
+ release pages carrying the v2 numbers. The internal `FLASH-INFO.txt` version
+@@ -106,7 +108,7 @@
+   phone and vendor service rules remain to confirm; static branding/settings
+   checks are in `docs/SETTINGS.md` and `docs/FIXES.md`.
+ - Static checks do not replace a real boot; remaining boot risks are in
+-  sections 9, 11, 12, 14 and 15. The previously reported NetBpfLoad kernel gate
++  sections 9, 11, 12, 14, 15 and 16. The previously reported NetBpfLoad kernel gate
+   is already bypassed in the published v2 APEX (section 14, corrected 17
+   December 2026); the China v2 zip is a **conditional GO** after the
+   read-only vbmeta check in `reports/VERDICT-FIRST-BOOT.md` section 5 and
+@@ -301,7 +303,7 @@
+   normal; `libcryptfs_hw` has no caller.
+ - **First boot:** formattable `/metadata` is formatted by `fs_mgr_mount_all`
+   if wiped; `late-fs` starts early HAL (keystore2/keymaster) before vendor
+-  `mount_all --late`. Wiped/empty `/data` -> `encryptFstab shouldFormat=true`;
++  `mount_all --late` (ordering required and safe: section 16). Wiped/empty `/data` -> `encryptFstab shouldFormat=true`;
+   empty f2fs -> raw mount + `encrypt_inplace`; v2 options -> raw
+   `aes-xts-plain64` key in `/metadata/vold/metadata_encryption/key`,
+   `dm-default-key` mapper `userdata`, `ro.crypto.metadata.enabled=true`.
