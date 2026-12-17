@@ -1,10 +1,11 @@
 # First-boot GO/NO-GO verdict — Galaxy S20 `x1s`, HyperOS 4 China v2
 
 Date: 16 December 2026; section 9.1 corrected 17 December 2026 after a
-disassembly re-check of the published APEX; section 10 added 17 December 2026
-after the static piece-5 review. Scope: GoFile recheck, static
-slot-suffix/first-stage proof, ordered failure list, Android 17
-BPF/cgroup/triage checks and the remaining first-boot stages (sections 7-10).
+disassembly re-check of the published APEX; sections 10 and 11 added
+17 December 2026 after the static piece-5 review and the v2 `keystore2`
+ordering check. Scope: GoFile recheck, static slot-suffix/first-stage proof,
+ordered failure list, Android 17 BPF/cgroup/triage checks, remaining
+first-boot stages and the closed `keystore2`/`early_hal` risk (sections 7-11).
 No phone was touched, no flash was done and no image or zip was rebuilt for
 this review. This page is not a guarantee.
 
@@ -32,11 +33,15 @@ before init. Do not flash to "try anyway".
 zip after the vbmeta check passes and the section 5 conditions are met. This
 is not a measurement: runtime first-stage mount, SELinux, encryption, framework
 and hardware remain unproven on an S20. The static piece-5 review (section 10)
-found no additional proven hard blocker, so the estimate is unchanged; the
-`keystore2`/`early_hal` ordering is the top open risk. The earlier 0 % figure
-was wrong because it assumed an active pre-zygote netbpfload gate that is
-already patched in the published APEX. Reaching kernel logs may be possible
-with a diagnostic build, not as a boot goal.
+found no additional proven hard blocker, and the `keystore2`/`early_hal`
+ordering risk is **closed/refuted** on the v2 files (section 11): `keystore2`
+does start before `/data` is mounted, by deterministic design, but it does
+not open or touch `/data/misc/keystore` at startup, so this is not a harmful
+race. The estimate stays **about 25-35 %** as a conservative value, with the
+remaining runtime unknowns; the vbmeta check remains the first gate. The
+earlier 0 % figure was wrong because it assumed an active pre-zygote
+netbpfload gate that is already patched in the published APEX. Reaching kernel
+logs may be possible with a diagnostic build, not as a boot goal.
 
 ## 2. GoFile streaming recheck
 
@@ -105,20 +110,22 @@ No file changed.
 3. Android 17 `init` from this `boot.img` alone (no `vendor_boot`/`init_boot`),
    then second-stage init and SELinux load.
 4. Runtime SELinux/AVC, `vendor_init` service rules and VINTF/service startup
-   (keymaster HIDL 4.0/TEEGRIS/keystore2 service ordering is only proven by
-   the S20+ HyOS990 field report).
-5. `/data` first-boot metadata encryption: key generation via keystore2 and
-   keymaster, `dm-default-key` mapper `userdata`, format/fsck and mount.
+   (keymaster HIDL 4.0/TEEGRIS/keystore2 runtime registration remains a phone
+   test; the static `keystore2` early-start ordering is now proven safe and
+   intentional in section 11).
+5. `/data` first-boot encryption: runtime keymaster/TEEGRIS/keystore2 service
+   operation, raw metadata key, `dm-default-key` mapper `userdata`, format/fsck
+   and mount.
 6. Hardware and radio: display, touch, storage, USB, audio, cameras,
    fingerprint, Wi-Fi/Bluetooth, NFC, sensors, calls/data, VoLTE/VoWiFi,
    reboot stability; TWRP backup/restore round trip.
-7. **Piece-5 open risks (section 10):** `keystore2` (`class early_hal`) starts
-   before vendor `mount_all --late` because `init.rc` is parsed before
-   `/vendor/etc/init/init.exynos990.rc`; `mi_ext` is mounted at
+7. **Open risks after piece 5 / section 11:** `mi_ext` is mounted at
    `/mnt/vendor/mi_ext` while its contexts use `/mi_ext/...`; `ro.vndk.version`
    is absent from build.prop; `android.hardware.light` is absent from the
    vendor VINTF manifest; vendor `hyper_bpfloader` kprobe/BTF behavior is
-   untested. None is proven to block statically.
+   untested; vendor VINTF/HAL runtime startup remains unverified. The former
+   `keystore2`/`early_hal` ordering risk is closed/refuted (section 11). None
+   of the remaining items is proven to block statically.
 
 ## 5. Conditions on the phone before trying
 
@@ -487,8 +494,8 @@ sparse slices; no full partition extraction).
 | Stage | What the zip proves statically | Verdict | Still open |
 |---|---|---|---|
 | 1. First-stage mount | `super.img` is raw linear (not sparse), liblp 10.0, 2 metadata slots, block 4096, alignment 1 MiB, bdev 9 437 184 000, first logical sector 2048; six read-only partitions with one linear extent each: `system` 970 981 376 @2048, `system_ext` 804 257 792 @1 898 496, `product` 5 522 849 792 @3 469 312, `mi_ext` 458 227 712 @14 256 128, `vendor` 250 609 664 @15 151 104, `odm` 1 048 576 @15 640 576; total 9 370 075 136. Ramdisk fstab has the same six unsuffixed names in nine `wait,logical,first_stage_mount` rows (`system`/`system_ext`/`product` ext4+erofs, `vendor`/`odm`/`mi_ext` erofs only, `mi_ext` `nofail`). All six EROFS images have `feature_compat=0x7`, `feature_incompat=0x0`, 4 KiB blocks; kernel 4.19 rejects only unknown `feature_incompat` and has EROFS/LZ4 built in. No `my_*` partition exists; `mi_ext` is the only extra partition and init has `init.miui.mi_ext.rc`. | **Proven statically** | Runtime dm-linear creation/mount; `mi_ext` labels at `/mnt/vendor/mi_ext`; actual `/proc/cmdline` |
-| 2. Second-stage init/SELinux | Vendor `precompiled_sepolicy` is v30, hashes match plat/system_ext/product, `plat_sepolicy_vers.txt=202604`; critical domains/services exist (`zygote`, `servicemanager`, `vold`, `netd`, `bpfloader`, `tethering_service`, `network_stack`, `keystore`, `hwservicemanager`, `vndservicemanager`, `surfaceflinger`, `audioserver`, `installd`, `logd`, `healthd`, keymaster/gatekeeper/health/power/graphics/audio/wifi/bluetooth/nfc/radio/sensors/usb/vibrator/light/memtrack/drm/cas/secure_element/oemlock/rebootescrow/authsecret/thermal/uwb/threadnetwork HAL domains). `bpfloader` is `coredomain`; `allow coredomain system_file` covers `/system/etc/bpf` and `/system_ext/etc/bpf` (both default `system_file`), and `allow domain vendor_configs_file` covers `/vendor/etc/bpf` (default `vendor_configs_file`), so no missing BPF read rule is proven. `init` transitions to `bpfloader`; `hyper_bpfloader_socket`, `fs_bpf_miui` and `bpf_progs_loaded_prop` rules exist. No `my_*` contexts are needed; `mi_ext` contexts are `/mi_ext/...` (`system_file`, `su_exec`, `remount_exec`, `system_lib_file`, `vendor_configs_file`). | **Mostly proven statically; one ordering risk** | `init.rc` is parsed before `/vendor/etc/init/init.exynos990.rc`; `init.rc` `on late-fs` `class_start early_hal` runs before vendor `on late-fs` `wait_for_prop hwservicemanager.ready true; mount_all --late`. `keystore2` (`class early_hal`, arg `/data/misc/keystore`, `critical window=0`) can start before `/data` is mounted and before `post-fs-data` creates `/data/misc/keystore`; crash/reboot race not proven. `mi_ext` has no explicit `/mnt/vendor/mi_ext` path context. Runtime AVC/policy load untested. |
-| 3. `/data` encryption | Ramdisk and vendor fstab agree: `/metadata` ext4 `wait,first_stage_mount,formattable,check`; `/data` f2fs `latemount,wait,check,formattable,quota,reservedsize=128M,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,metadata_encryption=aes-256-xts,keydirectory=/metadata/vold/metadata_encryption,checkpoint=fs,length=-20480`. Kernel has `DM_DEFAULT_KEY`, `BLK_INLINE_ENCRYPTION`, FBE/FMP, `TEEGRIS_VERSION=4`, `TZDEV`/`TZIRS`; vendor has keymaster 4.0 default+strongbox, gatekeeper TEEGRIS, `tzdaemon`, `tzts_daemon`, `libteecl.so`, `libskeymaster4device.so`, TEE TA files; system has `vold`, `keystore2`, `gatekeeperd`, `fsck.f2fs`, `make_f2fs`, `mke2fs`, `e2fsdroid`, `e2fsck`, `blkid`. `vold` strings confirm `metadata_encryption`, `/metadata/vold/metadata_encryption`, `dm-default-key`, `checkpoint`, `f2fs`, `keystore2`. | **Components present; first-boot path statically coherent** | First boot without key: wiped/empty `/data` -> `shouldFormat=true`; empty f2fs -> raw mount + `encrypt_inplace`; v2 options -> `dm-default-key` mapper `userdata`; runtime keymaster/TEEGRIS/keystore2/dm-default-key/fsck untested. `vendor.TEEGRIS.loaded` has no explicit property context (only `vendor.secureos.`, `vendor.tzdaemon`, `vendor.tzts_daemon`); `keystore2` ordering risk above. |
+| 2. Second-stage init/SELinux | Vendor `precompiled_sepolicy` is v30, hashes match plat/system_ext/product, `plat_sepolicy_vers.txt=202604`; critical domains/services exist (`zygote`, `servicemanager`, `vold`, `netd`, `bpfloader`, `tethering_service`, `network_stack`, `keystore`, `hwservicemanager`, `vndservicemanager`, `surfaceflinger`, `audioserver`, `installd`, `logd`, `healthd`, keymaster/gatekeeper/health/power/graphics/audio/wifi/bluetooth/nfc/radio/sensors/usb/vibrator/light/memtrack/drm/cas/secure_element/oemlock/rebootescrow/authsecret/thermal/uwb/threadnetwork HAL domains). `bpfloader` is `coredomain`; `allow coredomain system_file` covers `/system/etc/bpf` and `/system_ext/etc/bpf` (both default `system_file`), and `allow domain vendor_configs_file` covers `/vendor/etc/bpf` (default `vendor_configs_file`), so no missing BPF read rule is proven. `init` transitions to `bpfloader`; `hyper_bpfloader_socket`, `fs_bpf_miui` and `bpf_progs_loaded_prop` rules exist. No `my_*` contexts are needed; `mi_ext` contexts are `/mi_ext/...` (`system_file`, `su_exec`, `remount_exec`, `system_lib_file`, `vendor_configs_file`). | **Mostly proven statically; ordering risk closed (section 11)** | Ordering closed in section 11: `init.rc` is parsed before `/vendor/etc/init/init.exynos990.rc`; `class_start early_hal` therefore runs before vendor `mount_all --late`, but `keystore2` does not touch `/data` at startup (DB lazy; first DB use is `earlyBootEnded` after `mkdir /data/misc/keystore` in `post-fs-data`). `mi_ext` has no explicit `/mnt/vendor/mi_ext` path context. Runtime AVC/policy load untested. |
+| 3. `/data` encryption | Ramdisk and vendor fstab agree: `/metadata` ext4 `wait,first_stage_mount,formattable,check`; `/data` f2fs `latemount,wait,check,formattable,quota,reservedsize=128M,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,metadata_encryption=aes-256-xts,keydirectory=/metadata/vold/metadata_encryption,checkpoint=fs,length=-20480`. Kernel has `DM_DEFAULT_KEY`, `BLK_INLINE_ENCRYPTION`, FBE/FMP, `TEEGRIS_VERSION=4`, `TZDEV`/`TZIRS`; vendor has keymaster 4.0 default+strongbox, gatekeeper TEEGRIS, `tzdaemon`, `tzts_daemon`, `libteecl.so`, `libskeymaster4device.so`, TEE TA files; system has `vold`, `keystore2`, `gatekeeperd`, `fsck.f2fs`, `make_f2fs`, `mke2fs`, `e2fsdroid`, `e2fsck`, `blkid`. `vold` strings confirm `metadata_encryption`, `/metadata/vold/metadata_encryption`, `dm-default-key`, `checkpoint`, `f2fs`, `keystore2`. | **Components present; first-boot path statically coherent** | First boot without key: wiped/empty `/data` -> `shouldFormat=true`; empty f2fs -> raw mount + `encrypt_inplace`; v2 options -> `dm-default-key` mapper `userdata`; runtime keymaster/TEEGRIS/keystore2/dm-default-key/fsck untested. `vendor.TEEGRIS.loaded` has no explicit property context (only `vendor.secureos.`, `vendor.tzdaemon`, `vendor.tzts_daemon`); `keystore2` ordering closed in section 11; runtime only. |
 | 4. ABI/VNDK/APEX/HAL | `system_ext` has `com.android.vndk.v34.apex` (payload 42 168 320 B), `com.android.art.compatible.apex`, `com.android.compos.apex`; system has 37 `.apex`/`.capex` including `com.android.tethering.apex`; product has `com.google.android.gmssystem.prodvic.apex`. Props: `ro.llndk.api_level=202604`, `ro.board.api_level=202604`, `ro.board.api_frozen=true`, `ro.vendor.build.version.sdk=37`, `ro.build.version.sdk=37`, `ro.zygote=zygote64_32`, `ro.treble.enabled=true`, `ro.apex.updatable=true`; `linkerconfig` and `system/etc/linker.config.pb` exist. Vendor keymaster NEEDED libs (`libbase`, `libcutils`, `libhardware`, `libhidlbase`, `liblog`, `libutils`, `libc++`, `libc`, `libm`, `libdl`, `libcrypto-v33`) exist. Vendor VINTF manifest/fragments declare audio, bluetooth, graphics allocator/composer/mapper, keymaster, soundtrigger, fingerprint, camera, cas, drm clearkey/widevine, gatekeeper, gnss, health, neuralnetworks, nfc, power, secure_element, sensors, thermal, usb, usb gadget, vibrator, wifi, wifi hostapd/supplicant, bluetooth audio, composer3, memtrack, media.c2, lineage health/powershare, perf2, radio, eden, tetheroffload, displayfeature, uniperf. | **Mostly present; no boot-critical HAL gap proven** | `ro.vndk.version` is absent from system/vendor/system_ext/odm build.prop (only `plat_property_contexts` entry); VNDK v34 APEX present but linker selection untested. HAL absent from vendor manifest: `android.hardware.light`, `uwb`, `threadnetwork`, `rebootescrow`, `authsecret`, `oemlock`, `identity`, `ir`, `tv`, `automotive`; `light` is the only one to watch for framework startup, others are not boot-critical. Runtime linker/VINTF/service startup untested. |
 | 5. Vendor `hyper_bpfloader` | `/system_ext/bin/hyper_bpfloader` (ELF aarch64 PIE stripped, SHA `84c618df…`) runs on `load-bpf-programs` as `u:r:bpfloader:s0`, `oneshot`, `reboot_on_failure reboot,hyper-bpfloader-failed`; `dynbpfloader --monitor-mode` is disabled on user build. It loads `/vendor/etc/bpf/filterPowerSupplyEvents.o` (`critical="healthd"`, `bpfloader_min_ver=41`, `bpfloader_max_ver=256`, `btf_min_bpfloader_ver=42`, `.BTF`), `/vendor/etc/bpf/cameraBpfGpl.o` (absent), `/system/etc/bpf/miui/*.o` (10 present), `/system_ext/etc/bpf/miui/MiuiMmStat.o` and `MiuiMmTrace.o` (present), and references `/system/etc/bpf/*.o` (most absent), `/apex/com.android.tethering/etc/bpf/...`, `/system/etc/source_apex_version`, `/sys/fs/bpf/`, `/sys/kernel/btf/vmlinux`, `/sys/kernel/debug/tracing`, `/data/miuilog/stability/miuibpfframework/error.log`. Kernel has `BPF_SYSCALL`, JIT, `BPF_LSM`, `CGROUP_BPF`, `NET_CLS/ACT_BPF`, `BPF_EVENTS`, `UPROBE_EVENTS`, `FTRACE`, `PERF_EVENTS`, `BPF_PRELOAD`; `CONFIG_KPROBES` and `CONFIG_DEBUG_INFO_BTF` are not set. | **Secondary risk; no proven hard blocker** | `MiuiMmStat.o`/`MiuiMmTrace.o` have `kprobe/*`/`tracepoint/*` sections and no `progs`/`critical`; on 4.19 without KPROBES the kprobe parts likely fail as optional, but runtime behavior is untested. `filterPowerSupplyEvents.o` is critical and present; `cameraBpfGpl.o` is absent. If a non-optional program fails, `reboot_on_failure` reboots. No runtime load/attach proof. |
 
@@ -565,17 +572,19 @@ sparse slices; no full partition extraction).
   `bpfloader_platform_exec` execute/read rules, `init` transition, `fs_bpf_miui`,
   `hyper_bpfloader_socket` and `bpf_progs_loaded_prop` rules. No missing BPF
   read rule is proven.
-- **Ordering risk:** AOSP `LoadBootScripts` parses `/system/etc/init/hw/init.rc`
-  first, then `/system/etc/init`, `/system_ext/etc/init`, `/vendor/etc/init`,
-  `/odm/etc/init`, `/product/etc/init`. `init.rc` `on late-fs` has
-  `class_start early_hal`; vendor `init.exynos990.rc` is in `/vendor/etc/init/`
-  (not `/vendor/etc/init/hw/`), so its `on late-fs` `wait_for_prop
+- **Ordering (checked and closed in section 11):** AOSP `LoadBootScripts`
+  parses `/system/etc/init/hw/init.rc` first, then `/system/etc/init`,
+  `/system_ext/etc/init`, `/vendor/etc/init`, `/odm/etc/init`,
+  `/product/etc/init`. `init.rc` `on late-fs` has `class_start early_hal`;
+  vendor `init.exynos990.rc` is in `/vendor/etc/init/` (not
+  `/vendor/etc/init/hw/`), so its `on late-fs` `wait_for_prop
   hwservicemanager.ready true; mount_all /vendor/etc/fstab.${ro.hardware}
   --late` is added after `init.rc`'s action. `keystore2` is `class early_hal`,
   takes `/data/misc/keystore` as argument, and is `critical window=0`;
   `/data` is `latemount` and `/data/misc/keystore` is created in
-  `post-fs-data`. It can therefore start before `/data` is mounted. This is a
-  static ordering risk, not a runtime-proven failure; it is the top open risk.
+  `post-fs-data`. The command order is therefore deterministic, but section 11
+  proves with the real v2 binary and AOSP 17 source that `keystore2` does not
+  access `/data` at startup; this is not a harmful race.
 - **`mi_ext` contexts:** `system_ext_file_contexts` has `/mi_ext(/.*)?
   system_file`, `/mi_ext/root/xbin/su su_exec`, `/mi_ext/root/bin/remount
   remount_exec`, `/mi_ext/product/lib(64)? system_lib_file`,
@@ -616,6 +625,22 @@ sparse slices; no full partition extraction).
   shouldFormat=true`; empty f2fs -> raw mount + `encrypt_inplace`; v2 options
   -> raw `aes-xts-plain64` key in `/metadata/vold/metadata_encryption/key`,
   `dm-default-key` mapper `userdata`, `ro.crypto.metadata.enabled=true`.
+  Vendor `build.prop` line 63 also sets
+  `ro.crypto.metadata_init_delete_all_keys.enabled=true`. `metadata_encryption=
+  aes-256-xts` selects `KeyType::kRaw` (MetadataCrypt.cpp 65/229-253;
+  KeyUtil.cpp 114-122), so metadata-key generation uses `ReadRandomBytes`, not
+  keystore2. On first boot `read_key` is called with `first_key=true`
+  (`MetadataCrypt.cpp:358`); `MkdirsSync(dir)` creates only parent
+  directories (`Utils.cpp:1432-1456`), so the missing `/key` makes
+  `!pathExists(dir)` true; vendor `build.prop:63` sets
+  `ro.crypto.metadata_init_delete_all_keys.enabled=true`, then vold calls
+  `Keystore::deleteAllKeys()` (`MetadataCrypt.cpp:130-138`), which waits
+  for keystore2's `android.security.maintenance` service
+  (`Keystore.cpp:239-250`) and uses KeyMint only
+  (`maintenance.rs:382-389`, no DB). `class_start early_hal` before
+  `mount_all --late` is therefore required on first boot: `mount_all` waits
+  synchronously for vdc (`fs_mgr_main.cpp:1105-1122,1688-1692`), and
+  reversing the order would deadlock vold/init before `class_start`.
   `vendor.TEEGRIS.loaded` has no explicit property context (only
   `vendor.secureos.`, `vendor.tzdaemon`, `vendor.tzts_daemon`); runtime
   keymaster/TEEGRIS/keystore2/dm-default-key/fsck and actual `/metadata` state
@@ -688,10 +713,183 @@ The first-stage table/fstab/EROFS path is statically coherent; SELinux policy
 v30 contains the critical domains/services and the BPF read rules are present
 through `coredomain`/`system_file` and `domain`/`vendor_configs_file`; the
 `/data` encryption components are present; VNDK v34 APEX and the critical HALs
-are present; vendor `hyper_bpfloader` is a secondary risk. The top open risk is
-the `keystore2` (`early_hal`) ordering against vendor `mount_all --late`; the
-`mi_ext` path labels, absent `ro.vndk.version`, absent `light` HAL and
+are present; vendor `hyper_bpfloader` is a secondary risk. The former top
+risk, the `keystore2` (`early_hal`) ordering against vendor `mount_all --late`,
+is **closed/refuted** in section 11; the `mi_ext` path labels, absent
+`ro.vndk.version`, absent `light` HAL, vendor runtime service startup and
 `hyper_bpfloader` kprobe/BTF behavior remain open. The complete-boot estimate
-stays **about 25-35 %** after the read-only vbmeta check passes; the vbmeta
-check remains the first gate (`docs/VBMETA-CHECK.md`). No zip, release, image
-or GoFile file was changed.
+stays **about 25-35 %** (conservative) after the read-only vbmeta check passes;
+the vbmeta check remains the first gate (`docs/VBMETA-CHECK.md`). No zip,
+release, image or GoFile file was changed.
+
+## 11. Risk 1 closed: `keystore2` / `early_hal` timing (17 December 2026)
+
+No phone, no flash, no image/zip/release change. Sources are the real files
+extracted from the published China v2 zip (`system-c.img` SHA-256
+`522ba33b…ff2a7`, `vendor-c.img` `9348b564…e65cc`; zip SHA
+`6b6e457a…2f5e14`) and AOSP `android17-release` sources (`init`, `keystore2`,
+`vold`). Temporary extracts were deleted; disk stayed far below 200 MB.
+
+**Answer:** the command order is **certain**, but the harmful race is
+**impossible/refuted**. `init` starts `keystore2` before `mount_all --late`
+mounts `/data` and before `post-fs-data` creates `/data/misc/keystore`; this
+is deterministic and required by the first-boot vold path (section 11.2).
+The real Android 17 `keystore2` binary does
+not `chdir` into, open or query its database at startup. It only stores the
+database path and registers its Binder services; the database is opened
+lazily on the first `DB.with(...)`, which is the `earlyBootEnded` call made
+in `post-fs-data` **after** the directory exists. No caller opens the database
+before that. This is not a boot blocker.
+
+### 11.1 Real v2 files and command order
+
+- **Target files (v2 hashes):** `/system/etc/init/hw/init.rc`
+  `4a55170c…b4928f`; `/system/etc/init/keystore2.rc` `8e8688dd…5ce465`;
+  `/system/bin/keystore2` `a8ef12ee…02e65`; `/vendor/etc/init/
+  init.exynos990.rc` `2f8931f5…a7ff77`; `/vendor/etc/fstab.exynos990`
+  `369d8a6b…64398c`. `ro.hardware=exynos990` (DTB bootargs).
+- **Parse order:** `init.rc` line 10 imports
+  `/vendor/etc/init/hw/init.${ro.hardware}.rc`; `/vendor/etc/init/hw/` does
+  **not** exist in the vendor image, and `/init.exynos990.rc` does not exist
+  either (`init.rc` line 9). `init.exynos990.rc` is found only in
+  `/vendor/etc/init/`. AOSP `LoadBootScripts` (`init.cpp:347-371`) parses
+  `/system/etc/init/hw/init.rc` first, then `/system/etc/init`,
+  `/system_ext/etc/init`, `/vendor/etc/init`, `/odm/etc/init`,
+  `/product/etc/init`; `ParseConfigDir` (`parser.cpp:159-184`) sorts each
+  directory. Action objects are appended in parse order, and
+  `ActionManager::ExecuteOneCommand` (`action_manager.cpp:72-138`) runs
+  matching actions in that order for a trigger.
+- **Services:** `keystore2.rc:9-17` defines
+  `service keystore2 /system/bin/keystore2 /data/misc/keystore` with
+  `class early_hal` (line 10) and `critical window=0` (line 17). Vendor
+  keymaster default and strongbox (`android.hardware.keymaster@4.0-service.
+  samsung.rc:1-4`, `..._strongbox-service.rc:1-4`) are also `class early_hal`.
+  `hwservicemanager` is started in `on init` at `init.rc:623`.
+- **The exact `late-fs` order:**
+  1. `init.rc:875-886` `on late-fs` ... `class_start early_hal` (line 886).
+     The action is parsed before the vendor file.
+  2. `init.exynos990.rc:1521-1523` `on late-fs`:
+     `wait_for_prop hwservicemanager.ready true` (line 1522), then
+     `mount_all /vendor/etc/fstab.${ro.hardware} --late` (line 1523).
+  3. `wait_for_prop` (`builtins.cpp:1102-1115`, `init.cpp:171-188, 1304`)
+     does not reorder actions: if the property already equals `true`, it
+     continues immediately; otherwise it pauses the init main loop before
+     `mount_all`, while `hwservicemanager` was already started at `on init`.
+  4. `fstab.exynos990:18` marks `/data` `latemount` with
+     `metadata_encryption=aes-256-xts`. `fs_mgr_main.cpp:1499-1503` makes
+     `--early` (`init.exynos990.rc:1526`, on `fs`) skip `late_mount` and
+     `--late` mount only `late_mount`. Thus `/data` is mounted in step 2,
+     **after** `class_start early_hal`.
+  5. `init.rc:676-708` triggers `late-fs` (704) before `post-fs-data` (708).
+     The `on post-fs-data` action (`init.rc:940`) creates `/data/misc` (984)
+     and `/data/misc/keystore 0700 keystore keystore` (985), runs `restorecon`
+     (987), sets `keystore.boot_level 30` (993), then runs
+     `exec - system system -- /system/bin/vdc keymaster earlyBootEnded` (999).
+     The comment at lines 995-998 explicitly says this is "Now that /data is
+     mounted and we have created /data/misc/keystore ... access its database
+     for the first time".
+
+  **Result:** the literal order is certain: `keystore2` is forked before
+  `/data` is mounted and before `/data/misc/keystore` exists.
+
+### 11.2 Why this order cannot make `keystore2` fail on `/data`
+
+- **Real binary:** `/system/bin/keystore2` in the v2 system image has SHA-256
+  `a8ef12eefe345565b1683f556650d9d3f801620d12fe3d5b8ffb2c62f5e02e65`; it
+  imports no `chdir`, `fchdir` or `chroot` symbol. Its strings include the
+  lazy-DB panic path (`Has /data been mounted correctly?`, `Failed to open
+  database for Keystore, cannot continue:`, `Touching Keystore 2.0 database
+  for this first time since boot.`), matching the A17 source below. The
+  `keystore2.rc` lines 2-4 comment saying it changes working directory is
+  stale.
+- **Startup path (A17 `keystore2_main.rs:60-161`):** no `chdir`; lines 88-92
+  only store the argv path in `DB_PATH` and call `IdRotationState::new`.
+  Lines 76-82 run only the crash-count property update and
+  `Maintenance::check_send_module_info` (which spawns a thread waiting for
+  `apexd.status`, no DB). Lines 101-103 start the boot-completed watcher,
+  entropy feeder and shared-secret negotiation (no DB). Lines 112-117 build
+  and register `android.system.keystore2.IKeystoreService/default` after
+  `KeystoreService::new_native_binder`; lines 135-137 build
+  `LegacyKeystore::new_native_binder`; lines 139-161 register maintenance,
+  metrics and legacy services and log `Successfully registered Keystore 2.0
+  service.`.
+- **KeyMint wait is before registration, not a `/data` access:**
+  `KeystoreService::new_native_binder` (`service.rs`) constructs
+  `KeystoreSecurityLevel` for TEE/StrongBox, connecting to KeyMint through
+  `globals::connect_keymint` with `retry_get_interface`
+  (`utils.rs:715-740`, exponential backoff), then sets
+  `LEGACY_IMPORTER.set_init(...)` lazily (`service.rs:94-96`); the closure
+  that calls `create_thread_local_db()` is not run at startup.
+- **Database is lazy:** `globals.rs:60-99` defines
+  `DB: RefCell<KeystoreDB> = RefCell::new(create_thread_local_db())` as a
+  `thread_local!`, so `create_thread_local_db()` runs only at the first
+  access to `DB` on a thread. `create_thread_local_db()` (`globals.rs:68-91`)
+  opens `KeystoreDB::new(&db_path, ...)`, logs `Has /data been mounted
+  correctly?` and panics on failure, and logs `Touching Keystore 2.0 database
+  for this first time since boot.` on the first open. `IdRotationState::new`
+  (`id_rotation.rs:46-50`) only records the timestamp path; its comment
+  lines 34-35 says "The data partition is usually not available when Keystore
+  2.0 starts up."; `LegacyBlobLoader::new` (`legacy_blob.rs:293-295`) only
+  stores the path, and `LegacyKeystore::new_native_binder`
+  (`legacykeystore/lib.rs:290-303`) + `init_shelf` (414-421) only queue that
+  state; `LegacyKeystore` opens its own DB only in `get`/`put`/`remove`/
+  `get_legacy` when a caller asks.
+- **First actual DB user is after mkdir:** `Maintenance::early_boot_ended`
+  (`maintenance.rs:232-243`) does `DB.with(|db| SuperKeyManager::
+  set_up_boot_level_cache(...))`; `vold` `Keystore::earlyBootEnded`
+  (`Keystore.cpp:226-237`) waits for `android.security.maintenance` and calls
+  it. That is triggered by `vdc keymaster earlyBootEnded` at `init.rc:999`,
+  after `mkdir /data/misc/keystore` at line 985. `check_send_module_info`
+  (`maintenance.rs:255-269`) only reads a property and spawns a thread;
+  `metrics_store::update_keystore_crash_sysprop` (`metrics_store.rs:816-847`)
+  only reads/writes `keystore.crash_count`. None opens the DB.
+- **Early callers do not open the DB:** `vold` `Keystore` constructor
+  (`Keystore.cpp:106-128`) only `waitForService(keystore2)` and
+  `getSecurityLevel`; `generateKey`/`exportKey`/`deleteKey`/`begin`
+  (`Keystore.cpp:130-224`) use `Domain::BLOB` (KeyMint blobs, not the
+  database); `deleteAllKeys` (`Keystore.cpp:239-250`) calls the maintenance
+  service (KeyMint wipe, no DB). With `metadata_encryption=aes-256-xts`
+  (`fstab.exynos990:18`), `MetadataCrypt` selects `KeyType::kRaw`
+  (`MetadataCrypt.cpp:65,229-253`) and `KeyUtil::generateStorageKey`
+  (`KeyUtil.cpp:114-122`) uses `ReadRandomBytes`, so the first-boot metadata
+  key does not need keystore2 at all. On first boot `read_key` is called
+  with `first_key=true` (`MetadataCrypt.cpp:358`); `MkdirsSync(dir)` creates
+  only parent directories (`Utils.cpp:1432-1456`), so the missing `/key`
+  makes `!pathExists(dir)` true; vendor `build.prop:63` sets
+  `ro.crypto.metadata_init_delete_all_keys.enabled=true`, then vold calls
+  `Keystore::deleteAllKeys()` (`MetadataCrypt.cpp:130-138`). That waits for
+  `android.security.maintenance` (`Keystore.cpp:239-250`), exposed by
+  keystore2; `Maintenance::delete_all_keys` (`maintenance.rs:382-389`) calls
+  KeyMint only (no DB). `class_start early_hal` before `mount_all --late` is
+  therefore **required** on first boot: `mount_all` waits synchronously for
+  vdc (`fs_mgr_main.cpp:1105-1122,1688-1692`); reversing the order would make
+  vold wait on `waitForService(maintenance)` while init is blocked in
+  `mount_all` and never reaches `class_start` (deadlock). No other static
+  caller touches the DB before line 999.
+- **Runtime caveat:** `keystore2` uses `critical window=0` (`keystore2.rc:17`);
+  its runtime KeyMint/TEEGRIS connection and registration still have to
+  succeed on the S20 (section 4 item 4), and any crash before
+  `sys.boot_completed` could trigger the critical-service policy. That is a
+  runtime HAL test, not a `/data`/ordering failure.
+
+### 11.3 Verdict, fix and scope
+
+- **Verdict:** deterministic early launch is **proven**; the harmful race is
+  **impossible/refuted**. The order is intentional and required by vold's
+  first-boot `deleteAllKeys` wait; remove this item from the top open risks.
+  No `/data` mount, `/data/misc/keystore` mkdir, or keystore2 database failure
+  is caused by the order. The complete-boot estimate stays **about 25-35 %**
+  (subjective, conservative) after the vbmeta gate; the remaining risks are
+  runtime (vbmeta, SELinux/AVC, keymaster/TEEGRIS, encryption, framework,
+  hardware) plus the open static items in sections 4, 10 and 11.
+- **Minimal fix:** **none required; do not reorder.** Moving the vendor file
+  to `/vendor/etc/init/hw/init.exynos990.rc` (so `init.rc:10` would parse its
+  `on late-fs` action before `init.rc`'s `class_start early_hal`) would put
+  `mount_all --late` first; vold's `read_key` would then call `deleteAllKeys`
+  and block on `waitForService(android.security.maintenance)` while init waits
+  synchronously in `mount_all` (`call_vdc`) and never runs `class_start`
+  (`init.rc:886`) -> deadlock on first boot with vendor `build.prop:63` true.
+  It would also require a **vendor** change, not a system-only rebuild.
+  Delaying `class_start early_hal` in system `init.rc` has the same deadlock
+  risk and contradicts `init.rc:885` ("HALs required before storage
+  encryption can get unlocked (FBE)"). No image, zip or release was changed.
