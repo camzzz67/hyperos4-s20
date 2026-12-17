@@ -1,11 +1,12 @@
 # First-boot GO/NO-GO verdict — Galaxy S20 `x1s`, HyperOS 4 China v2
 
 Date: 16 December 2026; section 9.1 corrected 17 December 2026 after a
-disassembly re-check of the published APEX. Scope: GoFile recheck, static
-slot-suffix/first-stage proof, ordered failure list and the later Android 17
-BPF/cgroup/triage checks (sections 7-9). No phone was touched, no flash was
-done and no image or zip was rebuilt for this correction. This page is not a
-guarantee.
+disassembly re-check of the published APEX; section 10 added 17 December 2026
+after the static piece-5 review. Scope: GoFile recheck, static
+slot-suffix/first-stage proof, ordered failure list, Android 17
+BPF/cgroup/triage checks and the remaining first-boot stages (sections 7-10).
+No phone was touched, no flash was done and no image or zip was rebuilt for
+this review. This page is not a guarantee.
 
 ## 1. Verdict
 
@@ -30,10 +31,12 @@ before init. Do not flash to "try anyway".
 **Complete-boot probability:** about 25-35 % (subjective estimate) on the v2
 zip after the vbmeta check passes and the section 5 conditions are met. This
 is not a measurement: runtime first-stage mount, SELinux, encryption, framework
-and hardware remain unproven on an S20. The earlier 0 % figure was wrong
-because it assumed an active pre-zygote netbpfload gate that is already
-patched in the published APEX. Reaching kernel logs may be possible with a
-diagnostic build, not as a boot goal.
+and hardware remain unproven on an S20. The static piece-5 review (section 10)
+found no additional proven hard blocker, so the estimate is unchanged; the
+`keystore2`/`early_hal` ordering is the top open risk. The earlier 0 % figure
+was wrong because it assumed an active pre-zygote netbpfload gate that is
+already patched in the published APEX. Reaching kernel logs may be possible
+with a diagnostic build, not as a boot goal.
 
 ## 2. GoFile streaming recheck
 
@@ -109,6 +112,13 @@ No file changed.
 6. Hardware and radio: display, touch, storage, USB, audio, cameras,
    fingerprint, Wi-Fi/Bluetooth, NFC, sensors, calls/data, VoLTE/VoWiFi,
    reboot stability; TWRP backup/restore round trip.
+7. **Piece-5 open risks (section 10):** `keystore2` (`class early_hal`) starts
+   before vendor `mount_all --late` because `init.rc` is parsed before
+   `/vendor/etc/init/init.exynos990.rc`; `mi_ext` is mounted at
+   `/mnt/vendor/mi_ext` while its contexts use `/mi_ext/...`; `ro.vndk.version`
+   is absent from build.prop; `android.hardware.light` is absent from the
+   vendor VINTF manifest; vendor `hyper_bpfloader` kprobe/BTF behavior is
+   untested. None is proven to block statically.
 
 ## 5. Conditions on the phone before trying
 
@@ -120,7 +130,8 @@ No file changed.
   (`6b6e457a…2f5e14`). Never mix v1/v2 scripts; use only the published v2 zip.
 - **Read-only vbmeta check first** in TWRP > Advanced > Terminal:
   `od -An -tx1 -j120 -N4 /dev/block/by-name/vbmeta`
-  Expected `00 00 00 03`. If the result differs, stop: NO-GO.
+  Expected `00 00 00 03`. If the result differs, stop: NO-GO. Exact command,
+  fallback and value table: `docs/VBMETA-CHECK.md`.
 - Keep logs/restore ready: `docs/BOOT-LOG-KIT.md` and
   `tools/device/capture-boot-logs.sh` on the PC; after a failed boot capture
   `/sys/fs/pstore` **first** (another boot can overwrite it), then installer
@@ -142,6 +153,9 @@ No file changed.
   `od -An -tx1 -j120 -N4 /dev/block/by-name/vbmeta` and the PC `adb`
   equivalent; sections 4-5 have the log capture (`docs/BOOT-LOG-KIT.md`,
   `tools/device/capture-boot-logs.sh`, pstore first) and restore path.
+- `docs/VBMETA-CHECK.md` has the exact read-only TWRP command for the vbmeta
+  flags at offset 120 (4 bytes), the fallback command and the conclusion for
+  each value; it asks for no flash.
 - `docs/BOOT-LOG-KIT.md` section 1 has the TWRP capture block (pstore first,
   installer logs, vbmeta flags) and section 2 the restore steps; section 0
   now lists the pre-test conditions (battery, read-only vbmeta check, logs
@@ -459,3 +473,225 @@ Real `originos7-s20` excerpt (`docs/FLASH-PLAN.md` §7, commit `b409d0f`, 5
 lines, not HyperOS) passed verbatim gives cause **#2 First-stage mount/root
 switch, high certainty** (erofs `/system` mounted, root move `/dev` ENOENT,
 init panic); cmdline/slot/other partitions absent from excerpt. No phone test.
+
+## 10. Static review piece 5 — remaining first-boot stages (17 December 2026)
+
+No phone, no flash, no zip/release change. Sources: China v2 `super.img`,
+ramdisk and vendor fstab, system/system_ext/product/mi_ext/vendor/odm trees,
+kernel config/source, SELinux CIL and precompiled policy, VINTF manifests and
+`hyper_bpfloader` binary/rc. Disk use stayed below 200 MB (targeted reads and
+sparse slices; no full partition extraction).
+
+### 10.1 Matrix by stage
+
+| Stage | What the zip proves statically | Verdict | Still open |
+|---|---|---|---|
+| 1. First-stage mount | `super.img` is raw linear (not sparse), liblp 10.0, 2 metadata slots, block 4096, alignment 1 MiB, bdev 9 437 184 000, first logical sector 2048; six read-only partitions with one linear extent each: `system` 970 981 376 @2048, `system_ext` 804 257 792 @1 898 496, `product` 5 522 849 792 @3 469 312, `mi_ext` 458 227 712 @14 256 128, `vendor` 250 609 664 @15 151 104, `odm` 1 048 576 @15 640 576; total 9 370 075 136. Ramdisk fstab has the same six unsuffixed names in nine `wait,logical,first_stage_mount` rows (`system`/`system_ext`/`product` ext4+erofs, `vendor`/`odm`/`mi_ext` erofs only, `mi_ext` `nofail`). All six EROFS images have `feature_compat=0x7`, `feature_incompat=0x0`, 4 KiB blocks; kernel 4.19 rejects only unknown `feature_incompat` and has EROFS/LZ4 built in. No `my_*` partition exists; `mi_ext` is the only extra partition and init has `init.miui.mi_ext.rc`. | **Proven statically** | Runtime dm-linear creation/mount; `mi_ext` labels at `/mnt/vendor/mi_ext`; actual `/proc/cmdline` |
+| 2. Second-stage init/SELinux | Vendor `precompiled_sepolicy` is v30, hashes match plat/system_ext/product, `plat_sepolicy_vers.txt=202604`; critical domains/services exist (`zygote`, `servicemanager`, `vold`, `netd`, `bpfloader`, `tethering_service`, `network_stack`, `keystore`, `hwservicemanager`, `vndservicemanager`, `surfaceflinger`, `audioserver`, `installd`, `logd`, `healthd`, keymaster/gatekeeper/health/power/graphics/audio/wifi/bluetooth/nfc/radio/sensors/usb/vibrator/light/memtrack/drm/cas/secure_element/oemlock/rebootescrow/authsecret/thermal/uwb/threadnetwork HAL domains). `bpfloader` is `coredomain`; `allow coredomain system_file` covers `/system/etc/bpf` and `/system_ext/etc/bpf` (both default `system_file`), and `allow domain vendor_configs_file` covers `/vendor/etc/bpf` (default `vendor_configs_file`), so no missing BPF read rule is proven. `init` transitions to `bpfloader`; `hyper_bpfloader_socket`, `fs_bpf_miui` and `bpf_progs_loaded_prop` rules exist. No `my_*` contexts are needed; `mi_ext` contexts are `/mi_ext/...` (`system_file`, `su_exec`, `remount_exec`, `system_lib_file`, `vendor_configs_file`). | **Mostly proven statically; one ordering risk** | `init.rc` is parsed before `/vendor/etc/init/init.exynos990.rc`; `init.rc` `on late-fs` `class_start early_hal` runs before vendor `on late-fs` `wait_for_prop hwservicemanager.ready true; mount_all --late`. `keystore2` (`class early_hal`, arg `/data/misc/keystore`, `critical window=0`) can start before `/data` is mounted and before `post-fs-data` creates `/data/misc/keystore`; crash/reboot race not proven. `mi_ext` has no explicit `/mnt/vendor/mi_ext` path context. Runtime AVC/policy load untested. |
+| 3. `/data` encryption | Ramdisk and vendor fstab agree: `/metadata` ext4 `wait,first_stage_mount,formattable,check`; `/data` f2fs `latemount,wait,check,formattable,quota,reservedsize=128M,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,metadata_encryption=aes-256-xts,keydirectory=/metadata/vold/metadata_encryption,checkpoint=fs,length=-20480`. Kernel has `DM_DEFAULT_KEY`, `BLK_INLINE_ENCRYPTION`, FBE/FMP, `TEEGRIS_VERSION=4`, `TZDEV`/`TZIRS`; vendor has keymaster 4.0 default+strongbox, gatekeeper TEEGRIS, `tzdaemon`, `tzts_daemon`, `libteecl.so`, `libskeymaster4device.so`, TEE TA files; system has `vold`, `keystore2`, `gatekeeperd`, `fsck.f2fs`, `make_f2fs`, `mke2fs`, `e2fsdroid`, `e2fsck`, `blkid`. `vold` strings confirm `metadata_encryption`, `/metadata/vold/metadata_encryption`, `dm-default-key`, `checkpoint`, `f2fs`, `keystore2`. | **Components present; first-boot path statically coherent** | First boot without key: wiped/empty `/data` -> `shouldFormat=true`; empty f2fs -> raw mount + `encrypt_inplace`; v2 options -> `dm-default-key` mapper `userdata`; runtime keymaster/TEEGRIS/keystore2/dm-default-key/fsck untested. `vendor.TEEGRIS.loaded` has no explicit property context (only `vendor.secureos.`, `vendor.tzdaemon`, `vendor.tzts_daemon`); `keystore2` ordering risk above. |
+| 4. ABI/VNDK/APEX/HAL | `system_ext` has `com.android.vndk.v34.apex` (payload 42 168 320 B), `com.android.art.compatible.apex`, `com.android.compos.apex`; system has 37 `.apex`/`.capex` including `com.android.tethering.apex`; product has `com.google.android.gmssystem.prodvic.apex`. Props: `ro.llndk.api_level=202604`, `ro.board.api_level=202604`, `ro.board.api_frozen=true`, `ro.vendor.build.version.sdk=37`, `ro.build.version.sdk=37`, `ro.zygote=zygote64_32`, `ro.treble.enabled=true`, `ro.apex.updatable=true`; `linkerconfig` and `system/etc/linker.config.pb` exist. Vendor keymaster NEEDED libs (`libbase`, `libcutils`, `libhardware`, `libhidlbase`, `liblog`, `libutils`, `libc++`, `libc`, `libm`, `libdl`, `libcrypto-v33`) exist. Vendor VINTF manifest/fragments declare audio, bluetooth, graphics allocator/composer/mapper, keymaster, soundtrigger, fingerprint, camera, cas, drm clearkey/widevine, gatekeeper, gnss, health, neuralnetworks, nfc, power, secure_element, sensors, thermal, usb, usb gadget, vibrator, wifi, wifi hostapd/supplicant, bluetooth audio, composer3, memtrack, media.c2, lineage health/powershare, perf2, radio, eden, tetheroffload, displayfeature, uniperf. | **Mostly present; no boot-critical HAL gap proven** | `ro.vndk.version` is absent from system/vendor/system_ext/odm build.prop (only `plat_property_contexts` entry); VNDK v34 APEX present but linker selection untested. HAL absent from vendor manifest: `android.hardware.light`, `uwb`, `threadnetwork`, `rebootescrow`, `authsecret`, `oemlock`, `identity`, `ir`, `tv`, `automotive`; `light` is the only one to watch for framework startup, others are not boot-critical. Runtime linker/VINTF/service startup untested. |
+| 5. Vendor `hyper_bpfloader` | `/system_ext/bin/hyper_bpfloader` (ELF aarch64 PIE stripped, SHA `84c618df…`) runs on `load-bpf-programs` as `u:r:bpfloader:s0`, `oneshot`, `reboot_on_failure reboot,hyper-bpfloader-failed`; `dynbpfloader --monitor-mode` is disabled on user build. It loads `/vendor/etc/bpf/filterPowerSupplyEvents.o` (`critical="healthd"`, `bpfloader_min_ver=41`, `bpfloader_max_ver=256`, `btf_min_bpfloader_ver=42`, `.BTF`), `/vendor/etc/bpf/cameraBpfGpl.o` (absent), `/system/etc/bpf/miui/*.o` (10 present), `/system_ext/etc/bpf/miui/MiuiMmStat.o` and `MiuiMmTrace.o` (present), and references `/system/etc/bpf/*.o` (most absent), `/apex/com.android.tethering/etc/bpf/...`, `/system/etc/source_apex_version`, `/sys/fs/bpf/`, `/sys/kernel/btf/vmlinux`, `/sys/kernel/debug/tracing`, `/data/miuilog/stability/miuibpfframework/error.log`. Kernel has `BPF_SYSCALL`, JIT, `BPF_LSM`, `CGROUP_BPF`, `NET_CLS/ACT_BPF`, `BPF_EVENTS`, `UPROBE_EVENTS`, `FTRACE`, `PERF_EVENTS`, `BPF_PRELOAD`; `CONFIG_KPROBES` and `CONFIG_DEBUG_INFO_BTF` are not set. | **Secondary risk; no proven hard blocker** | `MiuiMmStat.o`/`MiuiMmTrace.o` have `kprobe/*`/`tracepoint/*` sections and no `progs`/`critical`; on 4.19 without KPROBES the kprobe parts likely fail as optional, but runtime behavior is untested. `filterPowerSupplyEvents.o` is critical and present; `cameraBpfGpl.o` is absent. If a non-optional program fails, `reboot_on_failure` reboots. No runtime load/attach proof. |
+
+### 10.2 First-stage mount details
+
+- **Super type and table:** China v2 `super.img` is 9 370 075 136 bytes, raw
+  linear (no Android sparse header), liblp 10.0, header 128 bytes, metadata
+  max 65 536, 2 slots, logical block 4096, alignment 1 048 576, block device
+  `super` 9 437 184 000 bytes, first logical sector 2048, group `main` max
+  9 370 075 136 bytes. Six partitions, attributes `0x1` (`READONLY` only),
+  one linear extent each; total 9 370 075 136 bytes, about 63 MiB free.
+- **OriginOS comparison:** OriginOS v9 `super` is also raw, liblp 10.0,
+  header 128, metadata max 65 536, 2 slots, block 4096, alignment 1 MiB,
+  bdev 9 437 184 000, first logical sector 2048, group `main` max
+  9 435 086 848; six partitions: `system` 6 887 047 168 @2048, `system_ext`
+  352 321 536 @13 453 312, `product` 589 299 712 @14 141 440, `vendor`
+  1 072 693 248 @15 292 416, `odm` 1 048 576 @17 387 520, `vendor_dlkm`
+  1 048 576 @17 389 568; total 8 899 297 280, about 52 MiB free. China has
+  `mi_ext` and no `vendor_dlkm`; OriginOS has `vendor_dlkm` and no `mi_ext`;
+  sizes/offsets differ; both use the same dm-linear/unsuffixed mechanism.
+- **Extent hashes:** `system` extent SHA-256 `522ba33b…ff2a7` equals the
+  rebuilt China `system-c.img`; `system_ext` `40fc05a8…daab0`; `vendor`
+  `9348b564…e65cc`; `odm` `77b0c79d…90e91`; `product` `5d700cb1…61f82`;
+  `mi_ext` `4723c45f…f4ab`. The `/tmp/part-*` files used for targeted reads
+  were sparse slices with only 8 MiB allocated, not full images.
+- **EROFS:** all six partitions have magic `0xe0f5e1e2`, `blkszbits=12`,
+  `feature_compat=0x7` (`SB_CHKSUM|MTIME|XATTR_FILTER`), `feature_incompat=0x0`,
+  `meta_blkaddr=0`, `xattr_blkaddr=0`. Kernel 4.19 `erofs_fs.h` defines only
+  `EROFS_FEATURE_COMPAT_SB_CHKSUM=0x1` and ignores other compat bits;
+  `check_layout_compatibility` rejects only `feature_incompat &
+  ~EROFS_ALL_FEATURE_INCOMPAT`, so `0x0` passes. Kernel has `EROFS_FS=y`,
+  XATTR/ACL/SECURITY/ZIP, `LZ4_DECOMPRESS=y`, legacy layouts 0/1/2.
+- **Fstab and init:** ramdisk `/system/etc/fstab.exynos990` has six logical
+  partitions in nine rows, all `wait,logical,first_stage_mount`; vendor
+  `/vendor/etc/fstab.exynos990` has four first-stage rows (`system`,
+  `system_ext`, `vendor`, `product`) and no `odm`/`mi_ext` rows because those
+  are already mounted by first stage. `ro.hardware=exynos990` comes from DTB
+  bootargs; vendor init runs `mount_all /vendor/etc/fstab.${ro.hardware}
+  --early` on `fs` and `--late` on `late-fs`. `init.rc` imports
+  `/vendor/etc/init/hw/init.${ro.hardware}.rc` (absent) and scans
+  `/vendor/etc/init`; `init.exynos990.rc` is in `/vendor/etc/init/`.
+- **`system_ext`/`product`/`mi_ext`:** `system_ext` has many Xiaomi rc files
+  (`hyper_bpfloader.rc`, `hwservicemanager.rc`, `init.miui.ext.rc`,
+  `init.hyos_spawner.rc`, `init.miui.cust.rc`, ...); `init.miui.ext.rc`
+  imports `init.hyos_spawner.rc`, starts `system_perf_init` on
+  `load-bpf-programs`, starts `mqsasd` on `post-fs`, and only adds
+  `/mnt/vendor/mi_ext/root/xbin` to the overlay when `ro.debuggable=1` (user
+  build). `product` has `init.hyperos4_defaults.rc`, `init.miui.atomic.rc`,
+  `init.miui.opconfig.rc`, `init.mtmr.rc`, `init.qti.display.rc`,
+  `vendor.qti.qvirt-service*.rc`; its `product_sepolicy_and_mapping.sha256`
+  matches the precompiled policy. `mi_ext` has `init.miui.mi_ext.rc` (overlay
+  `product/usr` and `product/etc/precust_theme` from `/mnt/vendor/mi_ext`),
+  `build.prop` with `ro.mi.os.version.incremental=for x1s by tt:@flobrg59`,
+  `ro.product.mod_device=pudding`, `ro.miui.build.region=cn`; no `my_*`
+  partition exists in `super` or fstab.
+
+### 10.3 Second-stage init and SELinux details
+
+- **Policy:** vendor `precompiled_sepolicy` is 1 220 851 bytes, SHA-256
+  `77ff4cd4f61bac35f806cc1c81986a199f8d98456632945a93eb814059f50e74`, binary
+  version 30, `plat_sepolicy_vers.txt=202604`; plat/system_ext/product hashes
+  match. Critical domains/services are present in CIL/precompiled policy:
+  `zygote`, `servicemanager`, `vold`, `netd`, `bpfloader`, `network_stack`,
+  `tethering_service`, `keystore`, `hwservicemanager`, `vndservicemanager`,
+  `surfaceflinger`, `audioserver`, `installd`, `logd`, `healthd`, and the
+  keymaster/gatekeeper/health/power/graphics/audio/wifi/bluetooth/nfc/radio/
+  sensors/usb/vibrator/light/memtrack/drm/cas/secure_element/oemlock/
+  rebootescrow/authsecret/thermal/uwb/threadnetwork HAL domains.
+- **`bpfloader` rules:** `bpfloader` is in `coredomain`; `allow coredomain
+  system_file (file (read getattr map execute open))` covers `/system/etc/bpf`
+  and `/system_ext/etc/bpf` (both default `system_file`), and `allow domain
+  vendor_configs_file (file (read getattr map open))` covers `/vendor/etc/bpf`
+  (default `vendor_configs_file`). `bpfloader` has `bpfloader_exec` and
+  `bpfloader_platform_exec` execute/read rules, `init` transition, `fs_bpf_miui`,
+  `hyper_bpfloader_socket` and `bpf_progs_loaded_prop` rules. No missing BPF
+  read rule is proven.
+- **Ordering risk:** AOSP `LoadBootScripts` parses `/system/etc/init/hw/init.rc`
+  first, then `/system/etc/init`, `/system_ext/etc/init`, `/vendor/etc/init`,
+  `/odm/etc/init`, `/product/etc/init`. `init.rc` `on late-fs` has
+  `class_start early_hal`; vendor `init.exynos990.rc` is in `/vendor/etc/init/`
+  (not `/vendor/etc/init/hw/`), so its `on late-fs` `wait_for_prop
+  hwservicemanager.ready true; mount_all /vendor/etc/fstab.${ro.hardware}
+  --late` is added after `init.rc`'s action. `keystore2` is `class early_hal`,
+  takes `/data/misc/keystore` as argument, and is `critical window=0`;
+  `/data` is `latemount` and `/data/misc/keystore` is created in
+  `post-fs-data`. It can therefore start before `/data` is mounted. This is a
+  static ordering risk, not a runtime-proven failure; it is the top open risk.
+- **`mi_ext` contexts:** `system_ext_file_contexts` has `/mi_ext(/.*)?
+  system_file`, `/mi_ext/root/xbin/su su_exec`, `/mi_ext/root/bin/remount
+  remount_exec`, `/mi_ext/product/lib(64)? system_lib_file`,
+  `/mi_ext/vendor/etc/cust_features vendor_configs_file`; there is no explicit
+  `/mnt/vendor/mi_ext` entry. `mi_ext` is mounted at `/mnt/vendor/mi_ext`
+  (`nofail`); `plat_file_contexts` has `/mnt/vendor(/.*)? mnt_vendor_file`;
+  `restorecon_recursive /mnt` does not cross filesystems. The partition root
+  xattr is non-empty, but runtime labels/AVC for `/mnt/vendor/mi_ext` remain
+  unproven.
+
+### 10.4 `/data` encryption details
+
+- **Fstab:** `/metadata` ext4 `wait,first_stage_mount,formattable,check`;
+  `/data` f2fs `latemount,wait,check,formattable,quota,reservedsize=128M,
+  fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,
+  metadata_encryption=aes-256-xts,
+  keydirectory=/metadata/vold/metadata_encryption,checkpoint=fs,length=-20480`.
+- **Keymaster/TEEGRIS/keystore2:** vendor has
+  `android.hardware.keymaster@4.0-service.samsung`,
+  `@4.0_strongbox-service`, `gatekeeper-service.teegris`, `tzdaemon`,
+  `tzts_daemon`, `libteecl.so`, `libskeymaster4device.so`, TEE TA files
+  (`...4b45594d5354` KEYMST, `...474154454b45` GATEKEY, ...), and rc files
+  `teegris_v4.rc`, keymaster/gatekeeper rc; VINTF declares keymaster 4.0
+  default+strongbox and gatekeeper AIDL. `teegris_v4.rc` on `post-fs` creates
+  `/mnt/vendor/efs/tee` and `/dev/socket/iwt`, starts `tz_service`, waits
+  `vendor.tzdaemon Ready`, sets `vendor.TEEGRIS.loaded true`, writes
+  `/proc/iccc_ready 1`, starts `tzts_service`, waits `vendor.tzts_daemon Ready`.
+  System has `vold`, `keystore2`, `gatekeeperd`, `fsck.f2fs`, `make_f2fs`,
+  `resize.f2fs`, `sload_f2fs`, `mke2fs`, `e2fsdroid`, `e2fsck`, `blkid`;
+  `vold` strings confirm `metadata_encryption`,
+  `/metadata/vold/metadata_encryption`, `dm-default-key`, `checkpoint`,
+  `f2fs`, `keystore2`, `fsck.f2fs`, `make_f2fs`. Vendor props:
+  `ro.crypto.volume.metadata.method=dm-default-key`,
+  `ro.crypto.volume.options=aes-256-xts:aes-256-cts:v2`,
+  `ro.crypto.dm_default_key.options_format.version=2`,
+  `ro.crypto.metadata_init_delete_all_keys.enabled=true`.
+- **First boot without key:** wiped/empty `/data` -> `encryptFstab
+  shouldFormat=true`; empty f2fs -> raw mount + `encrypt_inplace`; v2 options
+  -> raw `aes-xts-plain64` key in `/metadata/vold/metadata_encryption/key`,
+  `dm-default-key` mapper `userdata`, `ro.crypto.metadata.enabled=true`.
+  `vendor.TEEGRIS.loaded` has no explicit property context (only
+  `vendor.secureos.`, `vendor.tzdaemon`, `vendor.tzts_daemon`); runtime
+  keymaster/TEEGRIS/keystore2/dm-default-key/fsck and actual `/metadata` state
+  remain untested.
+
+### 10.5 ABI/VNDK/APEX/HAL details
+
+- **APEX/VNDK:** `system_ext` has `com.android.vndk.v34.apex` (payload
+  42 168 320 B), `com.android.art.compatible.apex`, `com.android.compos.apex`;
+  system has 37 `.apex`/`.capex` including `com.android.tethering.apex`;
+  product has `com.google.android.gmssystem.prodvic.apex`. Props:
+  `ro.llndk.api_level=202604`, `ro.board.api_level=202604`,
+  `ro.board.api_frozen=true`, `ro.vendor.build.version.sdk=37`,
+  `ro.build.version.sdk=37`, `ro.zygote=zygote64_32`,
+  `ro.treble.enabled=true`, `ro.apex.updatable=true`. `linkerconfig` and
+  `system/etc/linker.config.pb` exist. **No `ro.vndk.version`** was found in
+  system/vendor/system_ext/odm build.prop; only `plat_property_contexts` has
+  `ro.vndk.version u:object_r:vndk_prop:s0 exact string`. Vendor keymaster
+  NEEDED libs (`libbase.so`, `libcutils.so`, `libhardware.so`, `libhidlbase.so`,
+  `liblog.so`, `libutils.so`, `libc++.so`, `libc.so`, `libm.so`, `libdl.so`,
+  `libcrypto-v33.so`) exist.
+- **VINTF/HAL:** vendor manifest/fragments declare audio, bluetooth, graphics
+  allocator/composer/mapper, keymaster, soundtrigger, fingerprint, camera, cas,
+  drm clearkey/widevine, gatekeeper, gnss, health, neuralnetworks, nfc, power,
+  secure_element, sensors, thermal, usb, usb gadget, vibrator, wifi, wifi
+  hostapd/supplicant, bluetooth audio, composer3, memtrack, media.c2, lineage
+  health/powershare, perf2, radio, eden, tetheroffload, displayfeature,
+  uniperf. `android.hardware.graphics` is present through its allocator/
+  composer/mapper sub-HALs. HAL absent from the vendor manifest:
+  `android.hardware.light`, `uwb`, `threadnetwork`, `rebootescrow`,
+  `authsecret`, `oemlock`, `identity`, `ir`, `tv`, `automotive`; `light` is the
+  only one to watch for framework startup, the others are not boot-critical.
+  Runtime linker/VINTF/service startup remains untested.
+
+### 10.6 Vendor `hyper_bpfloader` details
+
+- **Service:** `/system_ext/bin/hyper_bpfloader` (ELF aarch64 PIE stripped,
+  SHA-256 `84c618df…`) runs on `load-bpf-programs` as `u:r:bpfloader:s0`,
+  `oneshot`, capabilities CHOWN/SYS_ADMIN/NET_ADMIN, groups root graphics
+  network_stack net_admin net_bw_acct net_bw_stats net_raw system, rlimit
+  memlock 1 GiB, `reboot_on_failure reboot,hyper-bpfloader-failed`;
+  `dynbpfloader --monitor-mode` is disabled on user build.
+- **Objects:** `/vendor/etc/bpf/filterPowerSupplyEvents.o` (`critical="healthd"`,
+  `bpfloader_min_ver=41`, `bpfloader_max_ver=256`, `btf_min_bpfloader_ver=42`,
+  `btf_user_min_bpfloader_ver=0xffffffff`, `.BTF`, `progs` 92 B);
+  `/vendor/etc/bpf/cameraBpfGpl.o` (absent); `/system/etc/bpf/miui/*.o` (10
+  present: `HyperWifiWmm`, `MiuiBpfDefineset`, `MiuiBpfDmabuf`,
+  `MiuiBpfGplDefineset`, `MiuiBpfGpuMem`, `MiuiBpfTimeInState`,
+  `MiuiDamonAggr`, `MiuiMmPerf`, `pic_watch`, `tclimiter`);
+  `/system_ext/etc/bpf/miui/MiuiMmStat.o` and `MiuiMmTrace.o` (present);
+  `/system/etc/bpf/*.o` referenced but mostly absent; `/apex/com.android.tethering/etc/bpf/...`;
+  `/system/etc/source_apex_version`; `/sys/fs/bpf/`; `/sys/kernel/btf/vmlinux`;
+  `/sys/kernel/debug/tracing`; `/data/miuilog/stability/miuibpfframework/error.log`.
+- **Kernel:** `CONFIG_BPF=y`, `BPF_SYSCALL=y`, `BPF_JIT=y`,
+  `BPF_JIT_ALWAYS_ON=y`, `BPF_JIT_DEFAULT_ON=y`, `BPF_LSM=y`, `CGROUP_BPF=y`,
+  `NET_CLS_BPF=y`, `NET_ACT_BPF=y`, `BPF_EVENTS=y`, `UPROBE_EVENTS=y`,
+  `FTRACE=y`, `PERF_EVENTS=y`, `BPF_PRELOAD=y`; **`CONFIG_KPROBES` is not
+  set**, **`CONFIG_DEBUG_INFO_BTF` is not set**, `BPF_UNPRIV_DEFAULT_OFF` not
+  set. `MiuiMmStat.o`/`MiuiMmTrace.o` are libbpf objects with `.maps`, `.BTF`,
+  `kprobe/...` and `tracepoint/...` sections, no `progs`/`bpfloader_min_ver`/
+  `critical`; on 4.19 without KPROBES the kprobe parts likely fail as optional,
+  but runtime behavior is untested. `filterPowerSupplyEvents.o` is critical and
+  present; `cameraBpfGpl.o` is absent. If a non-optional program fails,
+  `reboot_on_failure` reboots. No runtime load/attach proof.
+
+### 10.7 Conclusion of piece 5
+
+No additional **proven** hard blocker was found in the five remaining stages.
+The first-stage table/fstab/EROFS path is statically coherent; SELinux policy
+v30 contains the critical domains/services and the BPF read rules are present
+through `coredomain`/`system_file` and `domain`/`vendor_configs_file`; the
+`/data` encryption components are present; VNDK v34 APEX and the critical HALs
+are present; vendor `hyper_bpfloader` is a secondary risk. The top open risk is
+the `keystore2` (`early_hal`) ordering against vendor `mount_all --late`; the
+`mi_ext` path labels, absent `ro.vndk.version`, absent `light` HAL and
+`hyper_bpfloader` kprobe/BTF behavior remain open. The complete-boot estimate
+stays **about 25-35 %** after the read-only vbmeta check passes; the vbmeta
+check remains the first gate (`docs/VBMETA-CHECK.md`). No zip, release, image
+or GoFile file was changed.
