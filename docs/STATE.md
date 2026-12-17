@@ -1,12 +1,15 @@
 # State of the repository
 
 Written on 15 December 2026 against the first commits of
-`camzzz67/hyperos4-s20`; updated 16 December 2026 after publishing
-`v2-hyperos4-china`/`v2-hyperos4` and adding the static fstab/driver,
-SELinux/AVB, `/data` metadata-encryption, slot-suffix/first-stage proofs and
-the Android 17 BPF/triage checks (sections 10-14). Earlier long-form details remain in git history. This page
-says what is measured and checked, and what does not exist yet. Nothing here
-says that the port boots on a phone.
+`camzzz67/hyperos4-s20`; updated 17 December 2026 (section 14 corrected:
+the published v2 Tethering APEX already has the Linux 4.19 BPF patches; no
+new zip, release or GoFile upload was made). It was updated on 16 December
+2026 after publishing `v2-hyperos4-china`/`v2-hyperos4` and adding the static
+fstab/driver, SELinux/AVB, `/data` metadata-encryption, slot-suffix/first-stage
+proofs and the Android 17 BPF/triage checks (sections 10-14). Earlier
+long-form details remain in git history. This page says what is measured and
+checked, and what does not exist yet. Nothing here says that the port boots on
+a phone.
 
 ## 0. Current direction
 
@@ -78,6 +81,7 @@ VNDK 30 APEX is absent (`system_ext` has `vndk.v34.apex` only).
 | SELinux and AVB/dm-verity static proof (section 11) | PASS statically: policy hashes match, 0 missing context types, init transition and `vendor_init` present; fstabs have no avb/verity flags; `boot.img` has no AVB footer; phone vbmeta flags=3 is unproven (only HyOS990 S20+ notes; no S20 raw dump in HyperOS/originos7); no rebuild |
 | `/data` metadata-encryption static proof (section 12) | PASS statically: fstab options valid (v2), kernel `DM_DEFAULT_KEY`/FBE/FMP, `vold`/`keystore2`/keymaster 4.0/TEEGRIS and format tools present; first-boot path complete for wiped/empty `/data` or empty f2fs; no missing component; no rebuild |
 | GoFile China streaming recheck (16 Dec 2026) | PASS (Range, no disk): 9 424 530 667 bytes, SHA-256 `6b6e457a…2f5e14`, central dir/small CRC match v2 zip/repo; `reports/VERDICT-FIRST-BOOT.md` |
+| Tethering APEX gate re-check (17 Dec 2026) | PASS statically: v2 `system` extent SHA-256 `522ba33b…ff2a7` matches the rebuilt China system image (`66f4e0e4…c5ea1` payload); APEX 39 432 845 B SHA `ac1b2727…08a3dc`; `netbpfload` 0xc0a4/0xc0d8/0xc100 branches skip dead exit-6/7 blocks; `libnetd_updatable.so`, `netd.o` and `service-connectivity.jar` also patched; APEX v2+v3 and AVB signatures verify; no new build or release; `reports/VERDICT-FIRST-BOOT.md` section 9.1 |
 | Slot suffix and first stage from `boot.img` (section 13) | PASS statically: no slot prop in boot cmdline/DTB/ramdisk/kernel cmdline; `super` names unsuffixed, attrs 0x1 only, no SLOT_SUFFIXED; fstab has no `slotselect`; static first-stage init+fstab in boot ramdisk; no `vendor_boot`/`init_boot`/GKI module; no rebuild |
 
 The `verify-zip.sh` pass uses the published `DOWNLOAD.md`, `ZIP-CHINA.txt` and
@@ -90,7 +94,9 @@ remains `v1-hyperos4-china` (China) / `v1-hyperos4` (Global), as expected.
   was in TWRP with stock boot restored and OriginOS v9 in `super`; the
   earlier HyperOS 4 test was interrupted before a boot attempt.
 - The published v2 zips (and v1 zips) were not flashed on a phone. The TWRP
-  3.7.1 path, backup/restore round trip and first start are unproven.
+  3.7.1 path, backup/restore round trip and first start are unproven. The
+  China v2 zip already contains the patched and re-signed Tethering APEX
+  (section 14), so no v3 zip or new release was needed.
 - Hardware and radio behaviour on `x1s` (display, touch, Wi-Fi, Bluetooth,
   calls/SMS/data, VoLTE/VoWiFi, audio, cameras, fingerprint, GPS, NFC,
   sensors, encryption, reboot stability) is unconfirmed.
@@ -98,8 +104,10 @@ remains `v1-hyperos4-china` (China) / `v1-hyperos4` (Global), as expected.
   phone and vendor service rules remain to confirm; static branding/settings
   checks are in `docs/SETTINGS.md` and `docs/FIXES.md`.
 - Static checks do not replace a real boot; remaining boot risks are in
-  sections 9, 11, 12 and 14. The current published zip is **NO-GO as
-  published** because of the proven NetBpfLoad kernel gate (section 14).
+  sections 9, 11, 12 and 14. The previously reported NetBpfLoad kernel gate
+  is already bypassed in the published v2 APEX (section 14, corrected 17
+  December 2026); the China v2 zip is a **conditional GO** after the
+  read-only vbmeta check in `reports/VERDICT-FIRST-BOOT.md` section 5.
 
 ## 6. Installer refusal codes
 
@@ -317,17 +325,22 @@ tests.
 No phone, no flash, no image or zip changed. Full detail:
 `reports/VERDICT-FIRST-BOOT.md` section 9.
 
-- **Blocking (open) — Android 17 netbpfload kernel gate:** China
-  `system/apex/com.android.tethering.apex` (39 432 845 B) payload
-  `/bin/netbpfload` contains `Android 25Q2 requires kernel 5.4.`; AOSP 17
-  `NetBpfLoad.cpp` exits 6 for Linux < 5.4 before loading. `netbpfload.35rc`
-  starts `bpfloader` (`oneshot`, `override`,
-  `reboot_on_failure reboot,bpfloader-failed`) on `load-bpf-programs`;
-  `/system/etc/init/netbpfload.rc` waits `bpf.progs_loaded=1`; init triggers
-  it before `zygote-start` (`init.rc` 711/719). Kernel is
-  `4.19.325-cip126-st10`, so init reboots `bpfloader-failed` or stalls before
-  zygote on the current zip. Verdict: **NO-GO as published**; repackage and
-  re-sign after patching the BPF loader/kernel gate; no image changed.
+- **Closed, false positive corrected 17 December 2026 — Android 17 netbpfload
+  kernel gate already bypassed in published v2:** earlier text inferred exit 6
+  from strings in `/bin/netbpfload` (`Android 25Q2 requires kernel 5.4.`).
+  Disassembly of the APEX extracted from the published v2 zip's `system` extent
+  (SHA-256 `522ba33b…ff2a7`, matching the rebuilt China `system.img` payload `66f4e0e4…c5ea1` with zero padding) shows
+  APEX `ac1b2727…08a3dc` already has `netbpfload` at `0xc0a4=09000014`,
+  `0xc0d8=06000014`, `0xc100=09000014` (`b` over the error blocks), with no
+  branch target in `.text` to the exit-6/7 blocks; `libnetd_updatable.so`
+  0x91c4=34000014, `netd.o` `max_api=65536` at 0x2d80c/0x2de60 and
+  `service-connectivity.jar` (`getLocalNetEventListener` returns null, zero
+  callers of `nativeInitLoopbackEventConsumer`) are also already patched.
+  APEX v2+v3 signatures verify with the AOSP platform certificate and AVB
+  `SHA256_RSA4096` with `testkey_rsa4096`; `apex_pubkey` SHA-256
+  `7728e30f…defef6`. No new image, zip, FLASH-INFO, release or GoFile upload
+  was needed; the China v2 zip is a conditional GO after the read-only vbmeta
+  check (`reports/VERDICT-FIRST-BOOT.md` section 1/9.1).
 - **Degrading:** platform `bpfloader.rs` marks `fuseMedia.bpf` non-critical and
   `CONFIG_FUSE_BPF` is unset (`fs/fuse/Kconfig:55`, `kconfig-c.txt:6012`);
   `dmabufIter`/`lock_contention` skipped (< 6.1); only critical

@@ -1,32 +1,39 @@
 # First-boot GO/NO-GO verdict — Galaxy S20 `x1s`, HyperOS 4 China v2
 
-Date: 16 December 2026. Scope: GoFile recheck, static slot-suffix/first-stage
-proof, ordered failure list and the later Android 17 BPF/cgroup/triage checks
-(sections 7-9). No phone was touched, no flash was done and no image or zip
-was rebuilt. This page is not a guarantee.
+Date: 16 December 2026; section 9.1 corrected 17 December 2026 after a
+disassembly re-check of the published APEX. Scope: GoFile recheck, static
+slot-suffix/first-stage proof, ordered failure list and the later Android 17
+BPF/cgroup/triage checks (sections 7-9). No phone was touched, no flash was
+done and no image or zip was rebuilt for this correction. This page is not a
+guarantee.
 
 ## 1. Verdict
 
-**NO-GO as published** for the next phone test until the Android 17 BPF loader
-blocker in section 9.1 is fixed. On the current China zip
-(`v2-hyperos4-china`, 9 424 530 667 bytes, SHA-256
-`6b6e457a…2f5e14`), Tethering `/bin/netbpfload` refuses Linux < 5.4
-(`Android 25Q2 requires kernel 5.4.`), exits 6 and triggers
-`reboot_on_failure reboot,bpfloader-failed` before zygote while the kernel is
-`4.19.325-cip126-st10`. The rest of the static chain is coherent. Do not flash
-this zip expecting a boot.
+**Conditional GO** for the next phone test of the already published China v2
+zip, provided the read-only vbmeta check below passes. The previously reported
+Android 17 BPF loader blocker is **not present** in the shipped zip: the
+earlier section 9.1 finding was a false positive from reading log strings
+without disassembling the branches. The v2 `com.android.tethering.apex`
+(39 432 845 bytes, SHA-256 `ac1b2727…08a3dc`) was already built with the HyOS
+4.19 BPF recipe, patched and re-signed with AOSP keys. Disassembly of the APEX
+taken from the v2 `super.img` shows the Linux < 5.4 gates in `/bin/netbpfload`
+and `/lib64/libnetd_updatable.so` are bypassed, `netd.o` keeps its programs on
+API 3700, and `service-connectivity.jar` returns no ring-buffer listener. No
+new correction, image, zip, release or GoFile upload was needed; the published
+v2 zip remains intact. See section 9.1 for the measured proof.
 
 **NO-GO immediately** if the read-only vbmeta check does not show
 `00 00 00 03` at offset 120. The boot image has no AVB footer; with flags 0
 (or other values without verification disabled) the bootloader can refuse it
 before init. Do not flash to "try anyway".
 
-**Complete-boot probability:** 0 % on the current zip while the netbpfload gate
-is present (deterministic static refusal, not a measurement). After patching/
-re-signing the Tethering APEX or kernel gate, a fresh conditional GO would
-still require the vbmeta check and section 5 conditions; the honest estimate
-would then be about 25-35 % (subjective). Reaching kernel logs may be possible
-with a diagnostic build, not as a boot goal.
+**Complete-boot probability:** about 25-35 % (subjective estimate) on the v2
+zip after the vbmeta check passes and the section 5 conditions are met. This
+is not a measurement: runtime first-stage mount, SELinux, encryption, framework
+and hardware remain unproven on an S20. The earlier 0 % figure was wrong
+because it assumed an active pre-zygote netbpfload gate that is already
+patched in the published APEX. Reaching kernel logs may be possible with a
+diagnostic build, not as a boot goal.
 
 ## 2. GoFile streaming recheck
 
@@ -83,9 +90,9 @@ No file changed.
 
 ## 4. What is still missing (must be proven on the S20)
 
-0. **Fix the Android 17 netbpfload kernel gate** (section 9.1): the current
-   Tethering APEX exits 6 on Linux 4.19 before zygote; repackage/re-sign after
-   patching the BPF loader or kernel gate.
+0. **Read-only vbmeta flags** (item 1 below and section 5). The earlier
+   netbpfload gate item is closed: the v2 APEX is already patched and re-signed
+   (section 9.1).
 1. **Real vbmeta flags** read by
    `od -An -tx1 -j120 -N4 /dev/block/by-name/vbmeta` (expected
    `00 00 00 03`). No raw S20 dump exists in this repo, `originos7-s20` or
@@ -297,7 +304,7 @@ checks and HyOS990 field logs. Signs are what to look for in
 | 3 | Second-stage init/SELinux policy/property area fails | `init: Failed to initialize property area`, `InitFatalReboot: signal 6`, `Unable to open SELinux policy`/`Failed to load SELinux policy`, `init: ...` then PID1 panic; AVC denials in logcat/kmsg | Policy hashes/mapping pass statically; if runtime, capture pstore first, then fix property/type mapping or `vendor_init` rules and recheck enforcing |
 | 4 | Framework/vendor ABI or early service crash (zygote preload, 32-bit vendor libs, audio/HAL, USB config) | `init: Service 'zygote' exited with status ...` in last_kmsg; logcat `CHECK((fp = fopen(xml, "r"))) failed` (`media_profiles_vendor.xml`), `dlopen failed: cannot locate symbol ...`, `Could not register Audio Core API`, `ffs_do_functionfs_bind -19`; pstore only on watchdog/panic | Check VNDK30 `libbase`/`libutils` selection, `media_profiles_vendor.xml` link and vendor modules; capture logcat/pstore; HyOS990 fixed these in vendor modules |
 | 5 | `/data` metadata encryption / `/metadata` first-boot failure (format, keymaster/TEEGRIS, keystore2, dm-default-key) | `init: Failed to mount /data`, `Failed to mount ... /metadata`, `vold`/`fs_mgr` errors, `reboot_on_failure` or init crash in last_kmsg; keymaster/TEEGRIS errors in logcat | Clean Format Data in TWRP (erases `/data`/metadata state) and keep charger; static fstab/kernel/tool path complete; check `/metadata` ext4 and keymaster 4.0/TEEGRIS service order if it fails |
-| 6 | Kernel/Android 17 syscall, BPF loader or driver gap | **Proven static blocker:** `NetBpfLoad: Android 25Q2 requires kernel 5.4.` / bpfloader exit 6 / `reboot,bpfloader-failed` before zygote (kernel 4.19.325); runtime: `ENOSYS`/`Function not implemented` for `epoll_pwait2` (syscall 441), oops/panic, `Unknown symbol`/module errors | Fix Tethering APEX netbpfload gate or kernel before test (section 9.1); syscall 441, caps 38-40, BPF/cgroup core options present statically; no image change made |
+| 6 | Kernel/Android 17 syscall, BPF loader or driver gap | Runtime: `ENOSYS`/`Function not implemented` for `epoll_pwait2` (syscall 441), `NetBpfLoad`/bpfloader errors, oops/panic, `Unknown symbol`/module errors. The static `Android 25Q2 requires kernel 5.4.` log string is present but its branch is dead (section 9.1) | Shipped v2 Tethering APEX is already patched for Linux 4.19 (section 9.1): `netbpfload` gates bypassed, `libnetd_updatable.so` gate skipped, `netd.o` API 3700 unlocked, jar ring-buffer consumers disabled; APEX v2+v3 and AVB signatures verify with AOSP keys. Syscall 441, caps 38-40, BPF/cgroup core options present statically. No new build; vendor `hyper_bpfloader` remains an untested secondary risk |
 | 7 | Slot-suffix/A-B activation by changed bootloader/cmdline/marker/fstab (`_a`/`_b` searched) | `Could not read logical partition metadata...` or `device 'system_a' not found...` / `Failed to mount /system: No such file or directory`; `hyos_ab: booting slot ...` if `hyos.ab=1`/marker | Statically absent (section 7); keep `slotselect`, SLOT_SUFFIXED attributes and `/hyos990.ab`/`hyos.ab=1` out; names stay unsuffixed |
 | 8 | Hardware/firmware bring-up or watchdog/boot loop (panel, UFS, touch, USB, charger, modem) | Probe/firmware errors in pstore/last_kmsg, kernel panic/watchdog or reboot without boot animation; `sys.boot_completed` never 1 | Read pstore first, check `/vendor/firmware` and built-in driver config; only rebuild kernel if a probe error proves it |
 | 9 | Flash/install mismatch (wrong or incomplete boot/super write, bad readback) | Old init/last_kmsg or `Failed to mount ...` with unexpected `super` metadata; installer log/readback digest mismatch | Check SHA-256 against `images.sha256` and installer log/readback; reinstall only the published v2 China zip if a mismatch is measured (current files match) |
@@ -306,19 +313,113 @@ checks and HyOS990 field logs. Signs are what to look for in
 
 No phone, no flash, no image or zip changed.
 
-### 9.1 Blocking: Tethering `netbpfload` refuses Linux 4.19
+### 9.1 Tethering `netbpfload` Linux < 5.4 gate: already bypassed in published v2 (corrected 17 December 2026)
 
-China `super` -> `com.android.tethering.apex` (39 432 845 B); `/bin/netbpfload`
-contains `Android 25Q2 requires kernel 5.4.` (also 5.10/5.15). AOSP 17
-`NetBpfLoad.cpp` returns 6 for `isAtLeast25Q2 && !isAtLeastKernelVersion(5,4)`.
-Apex `netbpfload.35rc` (`oneshot`, `override`, `reboot_on_failure
-reboot,bpfloader-failed`) runs on `load-bpf-programs`;
-`/system/etc/init/netbpfload.rc` waits `bpf.progs_loaded=1` ("this will hang
-if bpfloader fails"); `init.rc` triggers it before `zygote-start` (711/719).
-Kernel: `4.19.325-cip126-st10`. bpfloader exits 6 -> init reboots
-`bpfloader-failed` or stalls in `wait_for_prop` before zygote:
-deterministic **blocking (open)**. Fix needs patching/rebuilding Tethering
-APEX or kernel gate and re-signing; no image changed.
+**Correction.** The earlier version of this section (16 December) read strings
+in `/bin/netbpfload` and inferred exit 6. It did not disassemble the branch
+instructions. A direct re-check of the published `v2-hyperos4-china` zip shows
+that the China APEX was already built with the HyOS 4.19 BPF recipe
+(`docs/BUILD-CHINA.md` section 2.1) and that the gate code is unreachable.
+
+- **Proof the v2 zip contains this APEX.** The published v2 zip (9 424 530 667
+  bytes, SHA-256 `6b6e457abc7ed61b6348947c1865561508439a9114ce7ff6076bb8db8a2f5e14`,
+  equal to the GoFile stream recheck in section 2) has a `super.img` (SHA-256
+  `fab7b6ca…21df2`) whose `system` extent is at sector 2048, 970 981 376
+  bytes, SHA-256
+  `522ba33b9b59c4f3d4ab5a805c6897a01a5ade2e9ccb32f2d5737933117ff2a7`
+  (970 051 584 bytes of image plus 929 792 zero bytes of partition padding;
+  the image payload hashes to
+  `66f4e0e43a278784b50f9065296d5959fccef35e0f036a6ce8296da69fec5ea1`, the
+  `system.img` recorded in `docs/BUILD-CHINA.md`). Extracting
+  `/system/apex/com.android.tethering.apex` from that image gives 39 432 845
+  bytes, SHA-256
+  `ac1b27278ac8c267762c68b420ea91cc47d353208d98dfdd382c60546708a3dc`.
+- **Exact APEX and path.** Tethering manifest version `370399999`
+  (`com.android.tethering`); `apex_payload.img` is 39 145 472 bytes, SHA-256
+  `65600bcbc84d9d71b3564b291124edb162f0e19f8f9bcc1fcc9043d767eab3ca`, an
+  ext4 image stored without compression in the APEX zip. `/bin/netbpfload` is
+  an uncompressed AArch64 ELF in that ext4 payload, 102 536 bytes, SHA-256
+  `64047522dc8cf8ee0c7f086bc627e4006669ff4a5bc1028f0d68f48a7eacd577`, mode
+  0750, label `u:object_r:bpfloader_exec:s0`.
+- **APEX signing/boot check.** APK Signature Scheme v2+v3 verify with the AOSP
+  platform certificate (SHA-256
+  `c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8`,
+  `work/keys/aosp_platform.x509.pem`); `apex_pubkey` is 1 032 bytes, SHA-256
+  `7728e30f50bfa5cea165f473175a08803f6a8346642b5aa10913e9d9e6defef6`, the
+  AOSP `testkey_rsa4096` public key; AVB `SHA256_RSA4096` verifies with
+  `testkey_rsa4096.pem`, `Prop: apex.key -> com.android.tethering`, salt
+  `07ef9904…`, no FEC. No device-specific `/system/etc/security/apex` key was
+  found; the bundled key matches the AOSP key expected by apexd. The container
+  was already checked with `apksigner`, `zipalign` and `e2fsck -fn` during
+  the China build (`docs/BUILD-CHINA.md` section 2.1).
+- **`/bin/netbpfload` patches (measured in the extracted v2 APEX).** AOSP 17
+  `NetBpfLoad.cpp` lines 1571-1586 would return 6 for `isAtLeast25Q2 &&
+  kernel < 5.4`, 7 for 25Q4 `kernel < 5.10` and 7 for 26Q4 `kernel < 5.15`;
+  the shipped AArch64 `.text` (`0x8000..0x12150`) has
+  `0xc0a4: 09000014` (`b 0xc0c8`), `0xc0d8: 06000014` (`b 0xc0f0`) and
+  `0xc100: 09000014` (`b 0xc124`). The 25Q2 error block at `0xc0a8` (string
+  `Android 25Q2 requires kernel 5.4.` at rodata `0x2f3e`; log priority
+  `mov w0,#6` at `0xc0b8`, then return `mov w0,#6` at `0xc0c0`) and the
+  25Q4/26Q4 blocks at `0xc0dc`/`0xc104` (strings `Android 25Q4 requires
+  kernel 5.10.` at `0x3e39`, `Android 26Q4 requires kernel 5.15.` at
+  `0x33ba`; both reach log priority `mov w0,#6` at `0xc114` and return
+  `mov w0,#7` at `0xc11c`) are skipped unconditionally and have **no branch
+  target in `.text`**. The log strings remain, which caused the earlier false
+  positive; the exit-6/7 paths are dead. Kernel
+  `4.19.325-cip126-st10` also passes the `REQUIRE(4,19,236)` warning threshold,
+  and the 32-bit kernel checks do not apply to arm64.
+- **Other BPF locks already treated in the same v2 APEX.**
+  `/lib64/libnetd_updatable.so` (103 648 bytes, SHA-256
+  `2c120dac5936cbde7a45c58f0adb9a4e303b8f88742d4f68a7af6a60c76a30f2`) has
+  `0x91c4: 34000014` (`b 0x9294`), which unconditionally skips the 25Q2
+  kernel < 5.4 failure block starting at `0x91c8` (string at `0x1f94`).
+  `/etc/bpf/mainline/netd.o` (510 600 bytes, SHA-256
+  `d83e09561184e70d16708253d9e30beab1b89ce6dec1d5742782ed010a5aa038`) has
+  `max_api = 65536` on the 4_19 stats programs (`0x2d80c=00 00 01 00`,
+  `0x2de60=00 00 01 00`), so API 3700/25Q4 does not drop them; no active
+  4.19 program references a 5.10-only map.
+  `/javalib/service-connectivity.jar` (2 355 761 bytes, SHA-256
+  `c56c1d6f7a1ed494e6a81e2fc83aa79e0d758721955a362f026aaf8a426fdfd7`,
+  `classes.dex` 2 326 232 bytes) has
+  `ConnectivityService$Dependencies.getLocalNetEventListener` compiled to
+  `const/4 v0, 0; return-object v0` (null) and zero callers of
+  `BpfEventPoller.nativeInitLoopbackEventConsumer()`; the ring-buffer
+  consumers therefore cannot start on 4.19.
+- **rc chain and success path.** APEX `/etc/netbpfload.35rc` (3 798 bytes)
+  declares `service bpfloader /apex/com.android.tethering/bin/netbpfload`
+  `disabled`, `oneshot`, `override`,
+  `reboot_on_failure reboot,bpfloader-failed`. `/system/etc/init/netbpfload.rc`
+  carries the accepted `# 2026 2 37 0 0 #` API header, runs it on
+  `load-bpf-programs` (writing `kptr_restrict=1`), then waits for
+  `bpf.progs_loaded=1` before `zygote-start` (`init.rc` 711/719) and restores
+  `kptr_restrict=2`. With the gate dead, `NetBpfLoad` loads
+  the 4.19-compatible objects, writes `/sys/fs/bpf/netd_shared/mainline_done`,
+  execs `/system/bin/bpfloader`, and finishes with `bpf.progs_loaded=1`;
+  `reboot_on_failure` is not triggered. On `ro.build.type=user` the platform
+  loader's critical `bpfRingbufProg.bpf` is `skip_on_user:true`;
+  `fuseMedia.bpf` is non-critical (`CONFIG_FUSE_BPF` unset); `dmabufIter` and
+  `lock_contention` are skipped below Linux 6.1; the expected set is 16
+  non-optional 4.19 `netd.o` programs (in/egress stats 4_19, xtbpf skfilter/
+  allowlist/denylist, schedact ingress account, cgroupsock inet create,
+  bind4/bind6, connect4/connect6, recvmsg4/recvmsg6, sendmsg4/sendmsg6),
+  12 `offload.o` programs (8 required plus 4 `_opt` optional), 3 `clatd.o`
+  programs, and `test.o`/`dscpPolicy.o` have no active 4.19 programs; the
+  `@funcs.o` objects are not loaded because
+  `isAtLeast26Q2 && kernel >= 6.6.118` is false on Linux 4.19.
+- **Options compared.** (a) Patch the Tethering APEX binary/rc and re-sign with
+  the AOSP public keys is the option already applied in v2: minimal change,
+  verified APEX v2+v3/AVB signatures and AOSP `apex_pubkey`, and the patch is
+  structurally proven above. (b) Rebuilding Tethering from AOSP 17 sources
+  without the gate would need an AOSP build tree and disk well beyond the
+  limit and would reproduce the same effect; not needed. (c) Patching the
+  kernel or faking `uname` is higher risk and unnecessary; 4.19.325 passes
+  every non-gate check and other consumers expect the real version. (d)
+  Disabling the service/rc or apexd registry is unsafe: init would wait
+  forever for `bpf.progs_loaded=1` before zygote, and netd/tethering need the
+  programs; apexd would also reject an unsigned altered APEX.
+- **Result.** No new image, zip, FLASH-INFO, release or GoFile upload is needed
+  for this item. The earlier report of a deterministic pre-zygote reboot was
+  wrong; the remaining risks are the runtime items in section 4.
 
 ### 9.2 BPF/cgroup, properties, APEX/vold
 
