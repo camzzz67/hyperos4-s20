@@ -1,0 +1,68 @@
+--- a/docs/STATE.md
++++ b/docs/STATE.md
+@@ -484,9 +487,61 @@
+   `cameraBpfGpl.o` is absent. If a non-optional program fails,
+   `reboot_on_failure` reboots. No runtime load/attach proof.
+ - **Verdict:** no additional **proven** hard blocker in the five stages; the
+-  complete-boot estimate stays **about 25-35 %** after the read-only vbmeta
+-  check passes. The top open risk is the `keystore2` (`early_hal`) ordering
+-  against vendor `mount_all --late`; `mi_ext` path labels, absent
+-  `ro.vndk.version`, absent `light` HAL and `hyper_bpfloader` kprobe/BTF
++  complete-boot estimate stays **about 25-35 %** (conservative) after the
++  read-only vbmeta check passes. The former top risk, the `keystore2`
++  (`early_hal`) ordering against vendor `mount_all --late`, is **closed/
++  refuted** in section 16; `mi_ext` path labels, absent `ro.vndk.version`,
++  absent `light` HAL, vendor runtime startup and `hyper_bpfloader` kprobe/BTF
+   behavior remain open. Exact read-only TWRP vbmeta command and value table:
+   `docs/VBMETA-CHECK.md`. No zip, release, image or GoFile file was changed.
++
++## 16. `keystore2` / `early_hal` ordering closed (17 December 2026)
++
++No phone, no flash, no image/zip/release change. Real v2 files (China
++`system-c.img` `522ba33b…ff2a7`, `vendor-c.img` `9348b564…e65cc`) and AOSP
++`android17-release` sources; temporary extracts deleted. Full proof:
++`reports/VERDICT-FIRST-BOOT.md` section 11.
++
++- **Order is certain:** `init.rc` (SHA `4a55170c…b4928f`) line 10 imports
++  `/vendor/etc/init/hw/init.${ro.hardware}.rc`, absent; `init.exynos990.rc`
++  (SHA `2f8931f5…a7ff77`) is in `/vendor/etc/init/`, parsed after system
++  files. `init.rc:875-886` `on late-fs` runs `class_start early_hal` before
++  vendor `init.exynos990.rc:1521-1523` `wait_for_prop hwservicemanager.ready
++  true; mount_all /vendor/etc/fstab.${ro.hardware} --late`. `/data` (fstab
++  line 18, `latemount,metadata_encryption=aes-256-xts`) is mounted by `--late`
++  (`fs_mgr_main.cpp:1499-1503`); `/data/misc/keystore` is created later in
++  `post-fs-data` (`init.rc:984-985`). `keystore2.rc:9-17` is
++  `class early_hal`, `critical window=0`, arg `/data/misc/keystore`.
++- **Harmful race refuted:** `/system/bin/keystore2` (SHA `a8ef12ee…02e65`) has
++  no `chdir` symbol. A17 `keystore2_main.rs:60-161` only stores argv in
++  `DB_PATH` (`88-92`) and registers services; `IdRotationState::new` stores a
++  path only (`id_rotation.rs:34-35,46-50`); `LegacyKeystore::init_shelf`
++  (`legacykeystore/lib.rs:414-421`) stores path/state only. `DB` is a
++  `thread_local!` (`globals.rs:93-99`) whose `create_thread_local_db()` opens
++  SQLite lazily (`globals.rs:68-91`). First DB access is
++  `Maintenance::early_boot_ended` (`maintenance.rs:232-243`, `DB.with`)
++  called by `vdc keymaster earlyBootEnded` at `init.rc:999`, after `mkdir`.
++  `vold` uses `Domain::BLOB` (`Keystore.cpp:130-224`), raw metadata key
++  (`KeyUtil.cpp:114-122`), and maintenance `deleteAllKeys`/`earlyBootEnded`
++  without DB; `check_send_module_info` (`maintenance.rs:255-269`) and
++  crash-sysprop update (`metrics_store.rs:816-847`) do not open DB. On first
++  boot `MetadataCrypt::read_key` (`first_key=true`) leaves `/key` absent
++  (`MkdirsSync` creates only parents), so vendor
++  `ro.crypto.metadata_init_delete_all_keys.enabled=true` (`build.prop:63`)
++  makes vold call `Keystore::deleteAllKeys()`, which waits for keystore2
++  maintenance; `Maintenance::delete_all_keys` calls KeyMint only (no DB).
++  `mount_all` runs vdc synchronously, so `class_start early_hal` before
++  `mount_all --late` is **required**; reversing the order deadlocks first
++  boot.
++- **Verdict/fix:** deterministic early start is **proven**, harmful race
++  **impossible/refuted**; no fix required, do not reorder. Moving the vendor
++  file to `/vendor/etc/init/hw/init.exynos990.rc` would run `mount_all --late`
++  before `class_start early_hal` and deadlock on the first-boot `deleteAllKeys`
++  wait (vendor change, not system-only); delaying `class_start` in system
++  `init.rc` has the same risk and contradicts `init.rc:885`. Remaining
++  open: runtime vbmeta read (Matt), SELinux/AVC, keymaster/TEEGRIS/keystore2
++  runtime registration, encryption/dm-default-key, framework/hardware,
++  `mi_ext` labels, `ro.vndk.version`, `light` HAL, `hyper_bpfloader`
++  kprobe/BTF. Estimate stays about 25-35 % (conservative). vbmeta command
++  unchanged: `od -An -tx1 -j120 -N4 /dev/block/by-name/vbmeta` expected
++  `00 00 00 03`; Matt reads it on the phone.
